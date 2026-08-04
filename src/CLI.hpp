@@ -2,7 +2,6 @@
 
 #include <filesystem>
 #include <string_view>
-#include <vector>
 
 struct CliOptions {
   std::filesystem::path templates{"./templates"};
@@ -16,6 +15,3 @@ struct CliOptions {
 CliOptions parseArgs(int argc, char *argv[]);
 
 bool isPathFound(std::string_view pathToCheck);
-
-std::vector<std::filesystem::path>
-findHtmlFiles(const std::filesystem::path &templatesDirectory);

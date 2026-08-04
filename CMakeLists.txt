@@ -35,13 +35,10 @@ fetchcontent_declare(
 )
 fetchcontent_makeavailable(cli11)
 
+file(GLOB S3G_SOURCES CONFIGURE_DEPENDS src/*.cpp)
+list(SORT S3G_SOURCES)
 
-add_executable(s3g
-    src/main.cpp
-    src/yaml.cpp
-    src/renderer.cpp
-    src/CLI.cpp
-)
+add_executable(s3g ${S3G_SOURCES})
 
 target_link_libraries(s3g PRIVATE glaze::glaze CLI11::CLI11)
 target_compile_options(s3g PRIVATE -Wall -Wextra -Wpedantic -Wconversion)

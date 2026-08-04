@@ -1,5 +1,5 @@
 #include "CLI.hpp"
-#include "yaml.hpp"
+#include "scanner.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
