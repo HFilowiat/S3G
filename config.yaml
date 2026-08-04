@@ -1,0 +1,38 @@
+title: My Site
+
+nav:
+  - text: Home
+    href: /
+  - text: About
+    href: /about
+
+pages:
+  - path: index.html
+    title: Home
+    elements:
+      - snippet: hero
+        title: Welcome
+        subtitle: Built with S3G
+      - snippet: section
+        title: Projects
+        items:
+          - snippet: card
+            title: First
+            link: /first
+            description: Hello & welcome
+          - snippet: card
+            title: Second
+            link: /second
+            description: "Quoted \"quotes\" and <angle>"
+      - snippet: footer
+        items:
+          - snippet: paragraph
+            text: © 2026 My Site
+  - path: about.html
+    title: About
+    elements:
+      - snippet: article
+        title: About
+        items:
+          - snippet: paragraph
+            text: This is the about page.
