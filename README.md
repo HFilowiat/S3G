@@ -1,19 +1,26 @@
 # S3G | Simple Static Site Generator
 
-A minimal CLI static site generator written in C++23. It will read a YAML list of projects and render an HTML index from a set of template files.
+A minimal CLI static site generator written in C++23. S3G reads a templates directory, recursively collects the `.html` files inside it, and builds a static HTML site from a user-provided YAML config.
 
 > Very early-stage, not user ready.
 
+## How it will work
+
+1. **Templates** - every `.html` file inside `--templates` (including subdirectories) is a snippet / building block.
+2. **Site config** - `--input` points to a YAML file that describes the site: title and metadata, navigation, and a list of pages whose entries can be marked to use a specific snippet as its template.
+3. **Output** - snippets are copied as-is into `--output`, and the generator renders the index and navigation from the YAML config.
+
 ## Status
 
-Template-directory validation and `projects.yaml` parsing are implemented. The generator checks the input directory for `main.html`, `listItem.html` and `projects.yaml`, parses the project list via glaze, and exits with a failure if anything is missing or unreadable.
+Template-directory validation and the recursive `.html` scan are implemented. The generator verifies that `--templates` and `--input` exist, scans the templates directory for `.html` files, and exits with a failure if anything is missing or nothing is found. The YAML config is not parsed yet.
 
 Roadmap:
 
-- [x] Make the CLI complete and coherent: `--input` for the template directory, `--output` for the destination, plus `--help` and `--version`
-- [x] Load and parse `projects.yaml` via [glaze](https://github.com/stephenberry/glaze)
-- [ ] Render `index.html` from templates and the project list, writing the generated site to an output directory
-- [ ] `--init`: generate default examples for `index.html`, `listItem.html` and `projects.yaml`
+- [x] Coherent CLI: `--templates` for the snippet directory, `--input` for the YAML site config, `--output` for the destination, plus `--help` and `--version`
+- [x] Recursively scan `--templates` for `.html` files, skipping unreadable directories
+- [ ] Parse the `--input` YAML site config (site metadata, navigation, page list with snippet markers) via [glaze](https://github.com/stephenberry/glaze)
+- [ ] Render the site: copy snippets as-is into `--output` and generate index + navigation from the config
+- [ ] `--init`: generate default example snippets and `config.yaml`
 - [ ] Ship a set of simple templates with releases, including some CSS
 - [ ] Release CMake preset
 
@@ -32,10 +39,10 @@ cmake --build --preset debug
 
 ## Usage
 
-Place templates in `./template` and run the binary:
+Place `.html` snippets in `./templates`, write a `config.yaml`, and run:
 
 ```bash
-./build/debug/s3g
+./build/debug/s3g --templates ./templates --input config.yaml --output ./site
 ```
 
 Run `./s3g --help` for the full option list.

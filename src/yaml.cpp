@@ -13,4 +13,4 @@ std::vector<listItem> readYaml(std::string_view projectListPath) {
     return {};
   }
   return items;
-};
+}

@@ -2,31 +2,26 @@
 #include "yaml.hpp"
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <print>
 #include <string>
+#include <vector>
 
 int main(int argc, char *argv[]) {
   const CliOptions options = parseArgs(argc, argv);
 
-  const std::string folderPath = options.input.string();
-  const std::string mainHtmlTemplatePath = folderPath + "/main.html";
-  const std::string listItemTemplatePath = folderPath + "/listItem.html";
-  const std::string projectListPath = folderPath + "/projects.yaml";
+  const std::string templatesPath = options.templates.string();
+  const std::string inputPath = options.input.string();
 
-  if (!isPathFound(folderPath) || !isPathFound(mainHtmlTemplatePath) ||
-      !isPathFound(listItemTemplatePath) || !isPathFound(projectListPath)) {
-    std::println(
-        stdout,
-        "Path doesn't exist or insufficient privileges, stopping the program.");
+  if (!isPathFound(templatesPath) || !isPathFound(inputPath)) {
     return EXIT_FAILURE;
   }
 
-  std::vector<listItem> projectList = readYaml(projectListPath);
-  if (projectList.empty()) {
-    std::println(stdout,
-                 "List is empty or can't be read, stopping the program.");
+  const std::vector<std::filesystem::path> htmlTemplates =
+      findHtmlFiles(templatesPath);
+
+  if (htmlTemplates.empty()) {
     return EXIT_FAILURE;
   }
-
   return EXIT_SUCCESS;
 }

@@ -6,6 +6,7 @@
 #include <print>
 #include <string_view>
 #include <system_error>
+#include <vector>
 
 /// @brief Parses command-line arguments via CLI11.
 /// @param argc Argument count.
@@ -16,16 +17,21 @@ CliOptions parseArgs(int argc, char *argv[]) {
   app.set_version_flag("--version", S3G_VERSION);
   app.get_formatter()->column_width(40);
   CliOptions options;
-  app.add_option("-i,--input", options.input,
-                 "Sets directory to search for templates and project list")
-      ->default_val("./template")
+  app.add_option("-t,--templates", options.templates,
+                 "Sets directory to search for templates")
+      ->default_val("./templates")
       ->type_name("PATH");
 
-  app.add_option("-os,--output", options.output, "Destination directory")
+  app.add_option("-i,--input", options.input,
+                 "Sets path to the yaml config the site is generated based on")
+      ->default_val("./config.yaml")
+      ->type_name("PATH");
+
+  app.add_option("-o,--output", options.output, "Destination directory")
       ->default_val("./")
       ->type_name("PATH");
 
-  app.add_flag("-I,--init", options.init, "Generate default example templates");
+  app.add_flag("-I,--init", options.init, "Generate default examples");
 
   try {
     app.parse(argc, argv);
@@ -53,4 +59,24 @@ bool isPathFound(std::string_view pathToCheck) {
     std::println("{} not found", pathToCheck);
   }
   return false;
+}
+
+// TODO: Would be nice to have a depth limit here as a safty cap, if somebody
+// passes /,~ or some other dumbassery here. Should be fine either way.
+std::vector<std::filesystem::path>
+findHtmlFiles(const std::filesystem::path &templatesDirectory) {
+  std::vector<std::filesystem::path> htmlFiles;
+
+  const std::filesystem::directory_options options =
+      std::filesystem::directory_options::skip_permission_denied;
+
+  for (const std::filesystem::directory_entry &entry :
+       std::filesystem::recursive_directory_iterator(templatesDirectory,
+                                                     options)) {
+    if (entry.is_regular_file() && entry.path().extension() == ".html") {
+      htmlFiles.push_back(entry.path());
+    }
+  }
+  std::println(stdout, "Found {} .html files", htmlFiles.size());
+  return htmlFiles;
 }
