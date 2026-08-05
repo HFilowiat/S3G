@@ -1,2 +1,232 @@
 #include "yaml.hpp"
+#include <cstdio>
+#include <glaze/glaze.hpp> // for glz::generic
+#include <glaze/json/generic_fwd.hpp>
 #include <glaze/yaml.hpp>
+#include <optional>
+#include <print>
+#include <string>
+#include <utility>
+
+namespace {
+
+/// @brief Returns whether a glaze value is a scalar.
+/// @param value Value to check.
+/// @return true if the value is a string, boolean or number.
+bool isScalar(const glz::generic &value) {
+  return value.is_string() || value.is_boolean() || value.is_number();
+}
+
+/// @brief Converts a scalar glaze value to its string form.
+/// @param value Scalar value to convert.
+/// @return The string as is, "true"/"false" for booleans, or the
+///         decimal string of a number.
+std::string scalarToString(const glz::generic &value) {
+  if (value.is_string()) {
+    return value.get<std::string>();
+  }
+  if (value.is_boolean()) {
+    return value.get<bool>() ? "true" : "false";
+  }
+  return std::to_string(
+      value.get<double>()); // NOTE: don't want stuff like 1.00000 happening,
+                            // think to what to do about that
+}
+
+/// @brief Converts a YAML element mapping into an Element.
+/// @param node YAML node expected to be a mapping.
+/// @param out Element to fill in.
+/// @param error Set to a description of the problem on failure.
+/// @return true on success, false on failure.
+bool convertElement(const glz::generic &node, Element &out,
+                    std::string &error) {
+  if (!node.is_object()) {
+    error = "element must be a mapping";
+    return false;
+  }
+  const glz::generic::object_t &object = node.get<glz::generic::object_t>();
+  if (!object.contains("snippet") || !object.at("snippet").is_string()) {
+    error = "element requires string key 'snippet'";
+    return false;
+  }
+  out.snippet = object.at("snippet").get<std::string>();
+
+  for (const std::pair<std::string, glz::generic> &entry : object) {
+    const std::string &key = entry.first;
+    const glz::generic &value = entry.second;
+    if (key == "snippet") {
+      continue;
+    }
+    if (key == "items") {
+      if (!value.is_array()) {
+        error = "element key 'items' must be a list";
+        return false;
+      }
+      const std::vector<glz::generic> &children =
+          value.get<glz::generic::array_t>();
+      std::vector<Element> converted;
+      for (const glz::generic &child : children) {
+        Element element;
+        if (!convertElement(child, element, error)) {
+          return false;
+        }
+        converted.push_back(std::move(element));
+      }
+      out.items = std::move(converted);
+      continue;
+    }
+    if (!isScalar(value)) {
+      error = "element key '" + key +
+              "' must be a scalar (string, number, boolean)";
+      return false;
+    }
+    out.values[key] = scalarToString(value);
+  }
+  return true;
+}
+
+/// @brief Converts a YAML nav entry into a NavLink.
+/// @param node YAML node expected to be a mapping.
+/// @param out NavLink to fill in.
+/// @param error Set to a description of the problem on failure.
+/// @return true on success, false on failure.
+bool convertNavLink(const glz::generic &node, NavLink &out,
+                    std::string &error) {
+  if (!node.is_object()) {
+    error = "nav entries must be mappings";
+    return false;
+  }
+  const glz::generic::object_t &object = node.get<glz::generic::object_t>();
+  if (object.size() != 2 || !object.contains("text") ||
+      !object.contains("href") || !object.at("text").is_string() ||
+      !object.at("href").is_string()) {
+    error = "nav entries require exactly the string keys 'text' and 'href'";
+    return false;
+  }
+  out.text = object.at("text").get<std::string>();
+  out.href = object.at("href").get<std::string>();
+  return true;
+}
+
+/// @brief Converts a YAML page mapping into a Page.
+/// @param node YAML node expected to be a mapping.
+/// @param out Page to fill in.
+/// @param error Set to a description of the problem on failure.
+/// @return true on success, false on failure.
+bool convertPage(const glz::generic &node, Page &out, std::string &error) {
+  if (!node.is_object()) {
+    error = "pages must be mappings";
+    return false;
+  }
+  const glz::generic::object_t &object = node.get<glz::generic::object_t>();
+  if (!object.contains("path") || !object.at("path").is_string()) {
+    error = "page requires string key 'path'";
+    return false;
+  }
+  out.path = object.at("path").get<std::string>();
+  if (!object.contains("title") || !object.at("title").is_string()) {
+    error = "page requires string key 'title'";
+    return false;
+  }
+  out.title = object.at("title").get<std::string>();
+  if (!object.contains("elements") || !object.at("elements").is_array()) {
+    error = "page requires list key 'elements'";
+    return false;
+  }
+  const std::vector<glz::generic> &elements =
+      object.at("elements").get<glz::generic::array_t>();
+  if (elements.empty()) {
+    error = "page 'elements' must not be empty";
+    return false;
+  }
+  for (const glz::generic &element : elements) {
+    Element converted;
+    if (!convertElement(element, converted, error)) {
+      return false;
+    }
+    out.elements.push_back(std::move(converted));
+  }
+  return true;
+}
+
+/// @brief Converts the top-level YAML mapping into a SiteConfig.
+/// @param node YAML node expected to be a mapping.
+/// @param out SiteConfig to fill in.
+/// @param error Set to a description of the problem on failure.
+/// @return true on success, false on failure.
+bool convertSiteConfig(const glz::generic &node, SiteConfig &out,
+                       std::string &error) {
+  if (!node.is_object()) {
+    error = "config must be a mapping";
+    return false;
+  }
+  const glz::generic::object_t &object = node.get<glz::generic::object_t>();
+  for (const std::pair<std::string, glz::generic> &entry : object) {
+    const std::string &key = entry.first;
+    if (key != "title" && key != "nav" && key != "pages") {
+      error = "unknown config key '" + key + "'";
+      return false;
+    }
+  }
+  if (!object.contains("title") || !object.at("title").is_string()) {
+    error = "config requires string key 'title'";
+    return false;
+  }
+  out.title = object.at("title").get<std::string>();
+  if (object.contains("nav")) {
+    const glz::generic &nav = object.at("nav");
+    if (!nav.is_array()) {
+      error = "config key 'nav' must be a list";
+      return false;
+    }
+    for (const glz::generic &entry : nav.get<glz::generic::array_t>()) {
+      NavLink converted;
+      if (!convertNavLink(entry, converted, error)) {
+        return false;
+      }
+      out.nav.push_back(std::move(converted));
+    }
+  }
+  if (!object.contains("pages") || !object.at("pages").is_array()) {
+    error = "config requires list key 'pages'";
+    return false;
+  }
+  const std::vector<glz::generic> &pages =
+      object.at("pages").get<glz::generic::array_t>();
+  if (pages.empty()) {
+    error = "config 'pages' must not be empty";
+    return false;
+  }
+  for (const glz::generic &page : pages) {
+    Page converted;
+    if (!convertPage(page, converted, error)) {
+      return false;
+    }
+    out.pages.push_back(std::move(converted));
+  }
+  return true;
+}
+
+} // namespace
+
+/// @brief Reads and validates a YAML site config file.
+/// @param path Path to the YAML file to read.
+/// @return The parsed SiteConfig, or std::nullopt on parse or validation
+///         failure (the reason is printed to stderr).
+std::optional<SiteConfig> parseConfig(std::string_view path) {
+  glz::generic node;
+  std::string buffer;
+  const glz::error_ctx error = glz::read_file_yaml(node, path, buffer);
+  if (error) {
+    std::println(stderr, "Failed to parse YAML: {}",
+                 glz::format_error(error, node));
+    return std::nullopt;
+  }
+  SiteConfig site;
+  std::string conversionError;
+  if (!convertSiteConfig(node, site, conversionError)) {
+    std::println(stderr, "Invalid config: {}", conversionError);
+    return std::nullopt;
+  }
+  return site;
+}

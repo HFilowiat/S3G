@@ -1,8 +1,10 @@
 #include "CLI.hpp"
 #include "scanner.hpp"
+#include "yaml.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <optional>
 #include <print>
 #include <string>
 #include <vector>
@@ -23,5 +25,12 @@ int main(int argc, char *argv[]) {
   if (htmlTemplates.empty()) {
     return EXIT_FAILURE;
   }
+
+  const std::optional<SiteConfig> site = parseConfig(inputPath);
+  if (!site) {
+    return EXIT_FAILURE;
+  }
+  std::println("Parsed {} pages", site->pages.size());
+
   return EXIT_SUCCESS;
 }
