@@ -2,7 +2,6 @@
 #include "renderer.hpp"
 #include "scanner.hpp"
 #include "yaml.hpp"
-#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <optional>
