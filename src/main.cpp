@@ -1,4 +1,5 @@
 #include "CLI.hpp"
+#include "renderer.hpp"
 #include "scanner.hpp"
 #include "yaml.hpp"
 #include <cstdio>
@@ -31,6 +32,10 @@ int main(int argc, char *argv[]) {
     return EXIT_FAILURE;
   }
   std::println("Parsed {} pages", site->pages.size());
+
+  if (!generateSite(*site, htmlTemplates, options.output)) {
+    return EXIT_FAILURE;
+  }
 
   return EXIT_SUCCESS;
 }
