@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fifrok
 #include "yaml.hpp"
-#include <cstdio>
+#include <array>
+#include <charconv>
 #include <glaze/glaze.hpp> // for glz::generic
 #include <glaze/json/generic_fwd.hpp>
 #include <glaze/yaml.hpp>
 #include <optional>
 #include <print>
 #include <string>
+#include <system_error>
 #include <utility>
 
 namespace {
@@ -17,6 +19,20 @@ namespace {
 /// @return true if the value is a string, boolean or number.
 bool isScalar(const glz::generic &value) {
   return value.is_string() || value.is_boolean() || value.is_number();
+}
+
+/// @brief Formats a floating point value to a shorter string
+/// representation follows 1.0 -> "1", 0.25 -> "0.25", 1e20 -> "1e+20"
+/// @param number Value to convert.
+/// @return The shortes representation, or std::to_string on formatting error.
+std::string numberToString(double number) {
+  std::array<char, 64> buffer{};
+  const std::to_chars_result result =
+      std::to_chars(buffer.data(), buffer.data() + buffer.size(), number);
+  if (result.ec == std::errc{}) {
+    return std::string(buffer.data(), result.ptr);
+  }
+  return std::to_string(number);
 }
 
 /// @brief Converts a scalar glaze value to its string form.
@@ -30,9 +46,7 @@ std::string scalarToString(const glz::generic &value) {
   if (value.is_boolean()) {
     return value.get<bool>() ? "true" : "false";
   }
-  return std::to_string(
-      value.get<double>()); // NOTE: don't want stuff like 1.00000 happening,
-                            // think to what to do about that
+  return numberToString(value.get<double>());
 }
 
 /// @brief Converts a YAML element mapping into an Element.
