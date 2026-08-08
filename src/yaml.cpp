@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fifrok
 #include "yaml.hpp"
 #include <cstdio>
 #include <glaze/glaze.hpp> // for glz::generic

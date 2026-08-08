@@ -48,3 +48,7 @@ Place `.html` snippets in `./templates`, write a `config.yaml`, and run:
 `--output` defaults to `./` right now, so pass it explicitly.
 
 Run `./s3g --help` for the full option list.
+
+## License
+
+AGPL-3.0-or-later — see [LICENSE](LICENSE).
