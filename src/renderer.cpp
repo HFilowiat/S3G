@@ -3,6 +3,7 @@
 #include "renderer.hpp"
 #include "yaml.hpp"
 #include <cstddef>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -11,6 +12,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -44,10 +46,13 @@ bool loadSnippets(const std::vector<std::filesystem::path> &htmlTemplates,
 /// @param text String/text to modify
 /// @param stringToReplace Substring of the text that will be replaced
 /// @param stringToFill Replacing string
-/// @return The modified string.
+/// @return The modified string
 std::string replaceAll(std::string text, std::string_view stringToReplace,
                        std::string_view stringToFill) {
   // NOTE: Could be usefull to have an in-place version of this function
+  if (stringToReplace.empty()) { // Guard to prevent infinite loop
+    return text;
+  }
   for (size_t position = text.find(stringToReplace);
        position != std::string::npos;
        position = text.find(stringToReplace, position + stringToFill.size())) {
@@ -96,7 +101,8 @@ bool renderElement(const Element &element,
     return false;
   }
   std::string content = snippets.at(element.snippet);
-  for (const std::pair<const std::string, std::string> &entry : element.values) {
+  for (const std::pair<const std::string, std::string> &entry :
+       element.values) {
     content =
         replaceAll(std::move(content), "{{" + entry.first + "}}", entry.second);
   }
@@ -121,8 +127,8 @@ bool renderElement(const Element &element,
 /// @param error Set to a description of the problem on failure.
 /// @return true on success, false on failure.
 bool renderElements(const std::vector<Element> &elements,
-                    const std::map<std::string, std::string> &snippets, std::string &out,
-                    std::string &error) {
+                    const std::map<std::string, std::string> &snippets,
+                    std::string &out, std::string &error) {
   for (const Element &element : elements) {
     if (!renderElement(element, snippets, out, error)) {
       return false;
@@ -137,7 +143,8 @@ bool renderElements(const std::vector<Element> &elements,
 /// @param out Rendered HTML appended here.
 /// @param error Set to a description of the problem on failure.
 /// @return true on success, false on failure.
-bool renderNavbar(const std::vector<NavLink> &nav, const std::map<std::string, std::string> &snippets,
+bool renderNavbar(const std::vector<NavLink> &nav,
+                  const std::map<std::string, std::string> &snippets,
                   std::string &out, std::string &error) {
   if (!snippets.contains("link")) {
     error = "unknown snippet 'link'";
@@ -171,8 +178,8 @@ bool renderNavbar(const std::vector<NavLink> &nav, const std::map<std::string, s
 /// @param error Set to a description of the problem on failure.
 /// @return true on success, false on failure.
 bool renderPage(const Page &page, const SiteConfig &site,
-                const std::map<std::string, std::string> &snippets, std::string &out,
-                std::string &error) {
+                const std::map<std::string, std::string> &snippets,
+                std::string &out, std::string &error) {
   if (!snippets.contains("page")) {
     error = "unknown snippet 'page'";
     return false;
@@ -277,5 +284,35 @@ bool generateSite(const SiteConfig &site,
   }
 
   std::println("Rendered {} pages", site.pages.size());
+  return true;
+}
+
+///@brief Copies the static assets directory directly into the output directory
+///@param sourceDirectory Dir to copy from
+///@param outputDirectory Dir to copy to (created by generateSite)
+///@return true on success or when the source is absent, false on error;
+bool copyStatic(const std::filesystem::path &sourceDirectory,
+                const std::filesystem::path &outputDirectory) {
+  std::error_code ec;
+  if (!std::filesystem::exists(sourceDirectory, ec)) {
+    std::println("No static directory {} found, skipping",
+                 sourceDirectory.string());
+    return true;
+  }
+  if (ec) {
+    std::println(stderr, "Error while checking static directory {}: {}",
+                 sourceDirectory.string(), ec.message());
+    return false;
+  }
+  const std::filesystem::copy_options options =
+      std::filesystem::copy_options::recursive |
+      std::filesystem::copy_options::overwrite_existing;
+  std::filesystem::copy(sourceDirectory, outputDirectory, options, ec);
+  if (ec) {
+    std::println(stderr, "Failed to copy static files from {}: {}",
+                 sourceDirectory.string(), ec.message());
+    return false;
+  }
+  std::println("Copied static files from {}", sourceDirectory.string());
   return true;
 }
