@@ -1,38 +1,45 @@
-title: My Site
+title: S3G
 
 nav:
   - text: Home
-    href: /
+    href: index.html
   - text: About
-    href: /about
+    href: about.html
 
 pages:
   - path: index.html
-    title: Home
+    title: Welcome
     elements:
       - snippet: hero
-        title: Welcome
-        subtitle: Built with S3G
+        title: Welcome to S3G
+        subtitle: &tagline A tiny static site generator written in modern C++23.
+        linkHref: about.html
+        linkText: Get started
       - snippet: section
-        title: Projects
+        title: What you get
         items:
           - snippet: card
-            title: First
-            link: /first
-            description: Hello & welcome
+            title: Templates
+            link: about.html
+            description: Every .html file is a reusable building block.
           - snippet: card
-            title: Second
-            link: /second
-            description: "Quoted \"quotes\" and <angle>"
+            title: Config driven
+            link: about.html
+            description: Describe the whole site in one YAML file.
+          - snippet: card
+            title: Fast and tiny
+            link: about.html
+            description: C++23, no runtime, no node_modules.
       - snippet: footer
+        text: *tagline
         items:
           - snippet: paragraph
-            text: © 2026 My Site
+            text: © 2026
   - path: about.html
     title: About
     elements:
-      - snippet: article
-        title: About
+      - snippet: section
+        title: About S3G
         items:
           - snippet: paragraph
-            text: This is the about page.
+            text: S3G is a simple static site generator written in C++23. It renders pages from .html snippets and a single YAML config file.
