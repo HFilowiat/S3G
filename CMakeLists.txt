@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-project(s3g VERSION 0.0.1 LANGUAGES CXX)
+project(s3g VERSION 0.0.2 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -33,13 +33,41 @@ fetchcontent_declare(
   GIT_TAG v2.7.2
   GIT_SHALLOW TRUE
 )
+
 fetchcontent_makeavailable(cli11)
 
-file(GLOB S3G_SOURCES CONFIGURE_DEPENDS src/*.cpp)
-list(SORT S3G_SOURCES)
+# Test framework
+set(DOCTEST_BUILD_TESTS OFF)
+fetchcontent_declare(
+  doctest
+  GIT_REPOSITORY https://github.com/doctest/doctest.git
+  GIT_TAG v2.5.2
+  GIT_SHALLOW TRUE
+)
 
-add_executable(s3g ${S3G_SOURCES})
+file(GLOB S3G_CORE_SOURCES CONFIGURE_DEPENDS src/*.cpp)
+list(FILTER S3G_CORE_SOURCES EXCLUDE REGEX ".*main\\.cpp$")
+list(SORT S3G_CORE_SOURCES)
 
-target_link_libraries(s3g PRIVATE glaze::glaze CLI11::CLI11)
-target_compile_options(s3g PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
-target_compile_definitions(s3g PRIVATE S3G_VERSION="${PROJECT_VERSION}")
+add_library(s3g_core STATIC ${S3G_CORE_SOURCES})
+
+target_include_directories(s3g_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_compile_options(s3g_core PUBLIC -Wall -Wextra -Wpedantic -Wconversion)
+target_compile_definitions(s3g_core PRIVATE S3G_VERSION="${PROJECT_VERSION}")
+target_link_libraries(s3g_core PRIVATE glaze::glaze CLI11::CLI11)
+
+add_executable(s3g src/main.cpp)
+
+target_link_libraries(s3g PRIVATE s3g_core)
+
+enable_testing()
+
+fetchcontent_makeavailable(doctest)
+
+file(GLOB S3G_TEST_SOURCES CONFIGURE_DEPENDS tests/*.cpp)
+list(SORT S3G_TEST_SOURCES)
+
+add_executable(s3g_tests ${S3G_TEST_SOURCES})
+
+target_link_libraries(s3g_tests PRIVATE s3g_core doctest::doctest)
+add_test(NAME s3g_tests COMMAND s3g_tests)
