@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fifrok
+
+#include "TestDir.hpp"
+#include "scanner.hpp"
+#include <doctest/doctest.h>
+#include <filesystem>
+#include <vector>
+
+TEST_CASE("findHtmlFiles finds .html") {
+  TestDir directory;
+  writeTextFile(directory.file("a.html"), "");
+  writeTextFile(directory.file("b.html"), "");
+  writeTextFile(directory.file("sub/c.html"), "");
+
+  const std::vector<std::filesystem::path> found =
+      findHtmlFiles(directory.path());
+
+  CHECK(found.size() == 2);
+
+  bool sawA = false;
+  bool sawC = false;
+  for (const std::filesystem::path &path : found) {
+    sawA = sawA || path.filename() == std::filesystem::path{"a.html"};
+    sawC = sawC || path.filename() == std::filesystem::path{"c.html"};
+    CHECK(path.extension() == std::filesystem::path{".html"});
+  }
+  CHECK(sawA);
+  CHECK(sawC);
+}
+
+TEST_CASE("findHtmlFiles on empty directory") {
+  TestDir directory;
+
+  const std::vector<std::filesystem::path> found =
+      findHtmlFiles(directory.path());
+  CHECK(found.empty());
+}
+
+TEST_CASE("findHtmlFiles respects the depth cap") {
+  TestDir directory;
+  std::filesystem::create_directories(directory.file("l1/l2/l3/l4/l5/l6"));
+  writeTextFile(directory.file("shallow.html"), "");
+  writeTextFile(directory.file("l1/l2/l3/l4/l5/border.html"), "");
+  writeTextFile(
+      directory.file("l1/l2/l3/l4/l5/l6/too_greedily_and_too_deep.html"), "");
+
+  const std::vector<std::filesystem::path> found =
+      findHtmlFiles(directory.path());
+  CHECK(found.size() == 2);
+  for (const std::filesystem::path &path : found) {
+    CHECK(path.filename() !=
+          std::filesystem::path{"too_greedily_and_too_deep.html"});
+  }
+}
