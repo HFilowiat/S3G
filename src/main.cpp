@@ -38,5 +38,9 @@ int main(int argc, char *argv[]) {
     return EXIT_FAILURE;
   }
 
+  if (!copyStatic(options.staticDir, options.output)) {
+    return EXIT_FAILURE;
+  }
+
   return EXIT_SUCCESS;
 }
