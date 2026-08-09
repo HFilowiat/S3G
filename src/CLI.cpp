@@ -2,7 +2,6 @@
 // Copyright (C) 2026 Fifrok
 #include "CLI.hpp"
 #include <CLI/CLI.hpp>
-#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <print>
@@ -30,6 +29,11 @@ CliOptions parseArgs(int argc, char *argv[]) {
 
   app.add_option("-o,--output", options.output, "Destination directory")
       ->default_val("./")
+      ->type_name("PATH");
+
+  app.add_option("-s,--static", options.staticDir,
+                 "Directory whose contents are copied directly into --output")
+      ->default_val("./static")
       ->type_name("PATH");
 
   app.add_flag("-I,--init", options.init, "Generate default examples");

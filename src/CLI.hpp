@@ -9,6 +9,7 @@ struct CliOptions {
   std::filesystem::path templates{"./templates"};
   std::filesystem::path input{"./config.yaml"};
   std::filesystem::path output;
+  std::filesystem::path staticDir{"./static"};
   bool init = false;
   bool help = false;
   bool version = false;
