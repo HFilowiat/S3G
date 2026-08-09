@@ -10,7 +10,8 @@
 TEST_CASE("findHtmlFiles finds .html") {
   TestDir directory;
   writeTextFile(directory.file("a.html"), "");
-  writeTextFile(directory.file("b.html"), "");
+  writeTextFile(directory.file("b.txt"), "");
+  std::filesystem::create_directories(directory.file("sub"));
   writeTextFile(directory.file("sub/c.html"), "");
 
   const std::vector<std::filesystem::path> found =
