@@ -51,4 +51,7 @@ Run `./s3g --help` for the full option list.
 
 ## License
 
-AGPL-3.0-or-later — see [LICENSE](LICENSE).
+Dual licensing:
+
+- `src/` - AGPL-3.0-or-later, see [LICENSE](LICENSE).
+- `templates/` and `static/` - MIT, see `templates/LICENSE` and `static/LICENSE`.
