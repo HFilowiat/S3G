@@ -9,7 +9,6 @@
 #include <fstream>
 #include <iterator>
 #include <map>
-#include <print>
 #include <set>
 #include <string>
 #include <string_view>
@@ -276,12 +275,10 @@ generateSite(const SiteConfig &site,
                              error);
     }
     if (!writeFile(outputDirectory / page.path, rendered, error)) {
-      std::println(stderr, "Failed to write {}: {}", page.path, error);
       return std::unexpected("Failed to write " + page.path + ": " + error);
     }
   }
 
-  std::println("Rendered {} pages", site.pages.size());
   return {}; // NOTE: I'm not sure if this is the right way to handle the void
              // return
 }
@@ -295,12 +292,11 @@ copyStatic(const std::filesystem::path &sourceDirectory,
            const std::filesystem::path &outputDirectory) {
   std::error_code ec;
   if (!std::filesystem::exists(sourceDirectory, ec)) {
-    return std::unexpected("can't create output directory " +
-                           outputDirectory.string() + ": " + ec.message());
-  }
-  if (ec) {
-    return std::unexpected("error while checking static directory" +
-                           sourceDirectory.string() + ": " + ec.message());
+    if (ec) {
+      return std::unexpected("error while checking static directory " +
+                             sourceDirectory.string() + ": " + ec.message());
+    }
+    return {};
   }
   const std::filesystem::copy_options options =
       std::filesystem::copy_options::recursive |
