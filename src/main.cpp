@@ -12,7 +12,11 @@
 #include <vector>
 
 int main(int argc, char *argv[]) {
-  const CliOptions options = parseArgs(argc, argv);
+  const std::expected<CliOptions, int> parsedArgs = parseArgs(argc, argv);
+  if (!parsedArgs) {
+    return parsedArgs.error();
+  }
+  const CliOptions &options = *parsedArgs;
 
   const std::string templatesPath = options.templates.string();
   const std::string inputPath = options.input.string();

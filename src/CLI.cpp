@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fifrok
 #include "CLI.hpp"
 #include <CLI/CLI.hpp>
-#include <cstdlib>
+#include <expected>
 #include <filesystem>
 #include <string_view>
 #include <system_error>
@@ -10,8 +10,9 @@
 /// @brief Parses command-line arguments via CLI11.
 /// @param argc Argument count.
 /// @param argv Argument values.
-/// @return A CliOptions struct populated from the command line.
-CliOptions parseArgs(int argc, char *argv[]) {
+/// @return A CliOptions struct populated from the command line, or the exit
+/// code for the caller
+std::expected<CliOptions, int> parseArgs(int argc, char *argv[]) {
   CLI::App app{"S3G - Simple Static Site Generator"};
   app.set_version_flag("--version", S3G_VERSION);
   app.get_formatter()->column_width(40);
@@ -40,15 +41,14 @@ CliOptions parseArgs(int argc, char *argv[]) {
   try {
     app.parse(argc, argv);
   } catch (const CLI::ParseError &e) {
-    std::exit(app.exit(e));
+    return std::unexpected(app.exit(e));
   }
   return options;
 }
 
-/// @brief Checks whether a path exists, printing status info.
+/// @brief Checks if a path exists, printing status info.
 /// @param pathToCheck Path to run std::filesystem::exists() on.
-/// @return true if the path exists; false if not found or on error
-///         (the reason is printed to stderr).
+/// @return true if the path exists false if not found or on error
 bool pathExists(std::string_view pathToCheck) {
   std::error_code pathEC;
   return std::filesystem::exists(pathToCheck, pathEC);
