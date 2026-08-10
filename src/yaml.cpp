@@ -4,6 +4,7 @@
 #include <array>
 #include <charconv>
 #include <expected>
+#include <filesystem>
 #include <glaze/core/reflect.hpp>
 #include <glaze/glaze.hpp> // for glz::generic
 #include <glaze/json/generic_fwd.hpp>
@@ -131,31 +132,59 @@ bool convertNavLink(const glz::generic &node, NavLink &out,
 /// @param error Set to a description of the problem on failure.
 /// @return true on success, false on failure.
 bool convertPage(const glz::generic &node, Page &out, std::string &error) {
+
   if (!node.is_object()) {
     error = "pages must be mappings";
     return false;
   }
+
   const glz::generic::object_t &object = node.get<glz::generic::object_t>();
+
   if (!object.contains("path") || !object.at("path").is_string()) {
     error = "page requires string key 'path'";
     return false;
   }
+
   out.path = object.at("path").get<std::string>();
+
+  const std::filesystem::path pagePath{out.path};
+
+  if (pagePath.empty()) {
+    error = "page path must not be empty";
+    return false;
+  }
+
+  if (pagePath.is_absolute()) {
+    error = "page path must be relative";
+    return false;
+  }
+
+  for (const std::filesystem::path &component : pagePath) {
+    if (component == "..") {
+      error = "page path must not contain '..'";
+      return false;
+    }
+  }
+
   if (!object.contains("title") || !object.at("title").is_string()) {
     error = "page requires string key 'title'";
     return false;
   }
+
   out.title = object.at("title").get<std::string>();
   if (!object.contains("elements") || !object.at("elements").is_array()) {
     error = "page requires list key 'elements'";
     return false;
   }
+
   const std::vector<glz::generic> &elements =
       object.at("elements").get<glz::generic::array_t>();
+
   if (elements.empty()) {
     error = "page 'elements' must not be empty";
     return false;
   }
+
   for (const glz::generic &element : elements) {
     Element converted;
     if (!convertElement(element, converted, error)) {
@@ -163,6 +192,7 @@ bool convertPage(const glz::generic &node, Page &out, std::string &error) {
     }
     out.elements.push_back(std::move(converted));
   }
+
   return true;
 }
 

@@ -180,6 +180,38 @@ pages:
     title: t
     elements: []
 )");
+
+  expectRejected("page path is empty", R"(title: x
+pages:
+  - path: ""
+    title: t
+    elements:
+      - snippet: a
+)");
+
+  expectRejected("page path is absolute", R"(title: x
+pages:
+  - path: /index.html
+    title: t
+    elements:
+      - snippet: a
+)");
+
+  expectRejected("page path contains ..", R"(title: x
+pages:
+  - path: ../index.html
+    title: t
+    elements:
+      - snippet: a
+)");
+
+  expectRejected("page path contains .. inside", R"(title: x
+pages:
+  - path: sub/../index.html
+    title: t
+    elements:
+      - snippet: a
+)");
 }
 
 TEST_CASE("parseConfig rejects invalid elements") {
@@ -250,4 +282,17 @@ TEST_CASE("parseConfig on missing file") {
   const std::expected<SiteConfig, std::string> site =
       parseConfig(directory.file("missing.yaml").string());
   CHECK_FALSE(site.has_value());
+}
+
+TEST_CASE("parseConfig accepts nested relative page paths") {
+  const std::expected<SiteConfig, std::string> site = parse(R"(
+title: Site
+pages:
+  - path: docs/index.html
+    title: Docs
+    elements:
+      - snippet: a
+)");
+  REQUIRE(site.has_value());
+  CHECK(site->pages[0].path == "docs/index.html");
 }
