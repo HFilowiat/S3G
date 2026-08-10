@@ -17,4 +17,4 @@ struct CliOptions {
 
 CliOptions parseArgs(int argc, char *argv[]);
 
-bool isPathFound(std::string_view pathToCheck);
+bool pathExists(std::string_view pathToCheck);

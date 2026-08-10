@@ -17,28 +17,54 @@ int main(int argc, char *argv[]) {
   const std::string templatesPath = options.templates.string();
   const std::string inputPath = options.input.string();
 
-  if (!isPathFound(templatesPath) || !isPathFound(inputPath)) {
+  std::println("Checking for {}...", templatesPath);
+  if (!pathExists(templatesPath)) {
+    std::println("{} not found", templatesPath);
+    return EXIT_FAILURE;
+  }
+  std::println("{} found", templatesPath);
+
+  std::println("Checking for {}...", inputPath);
+  if (!pathExists(inputPath)) {
+    std::println("{} not found", inputPath);
+    return EXIT_FAILURE;
+  }
+  std::println("{} found", inputPath);
+
+  const std::expected<std::vector<std::filesystem::path>, std::string>
+      htmlTemplates = findHtmlFiles(templatesPath);
+  if (!htmlTemplates) {
+    std::println(stderr, "Failed to scan {}: {}", templatesPath,
+                 htmlTemplates.error());
     return EXIT_FAILURE;
   }
 
-  const std::vector<std::filesystem::path> htmlTemplates =
-      findHtmlFiles(templatesPath);
+  std::println("Found {} .html files", htmlTemplates->size());
 
-  if (htmlTemplates.empty()) {
+  if (htmlTemplates->empty()) {
     return EXIT_FAILURE;
   }
 
-  const std::optional<SiteConfig> site = parseConfig(inputPath);
+  const std::expected<SiteConfig, std::string> site = parseConfig(inputPath);
   if (!site) {
+    std::println(stderr, "Failed to parse config {}: {}", inputPath,
+                 site.error());
     return EXIT_FAILURE;
   }
   std::println("Parsed {} pages", site->pages.size());
 
-  if (!generateSite(*site, htmlTemplates, options.output)) {
+  const std::expected<void, std::string> generated =
+      generateSite(*site, *htmlTemplates, options.output);
+  if (!generated) {
+    std::println(stderr, "Failed to generate site: {}", generated.error());
     return EXIT_FAILURE;
   }
+  std::println("Rendered {} pages", site->pages.size());
 
-  if (!copyStatic(options.staticDir, options.output)) {
+  const std::expected<void, std::string> copied =
+      copyStatic(options.staticDir, options.output);
+  if (!copied) {
+    std::println(stderr, "Failed to copy static files: {}", copied.error());
     return EXIT_FAILURE;
   }
 

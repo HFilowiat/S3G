@@ -4,7 +4,6 @@
 #include <CLI/CLI.hpp>
 #include <cstdlib>
 #include <filesystem>
-#include <print>
 #include <string_view>
 #include <system_error>
 
@@ -50,18 +49,7 @@ CliOptions parseArgs(int argc, char *argv[]) {
 /// @param pathToCheck Path to run std::filesystem::exists() on.
 /// @return true if the path exists; false if not found or on error
 ///         (the reason is printed to stderr).
-bool isPathFound(std::string_view pathToCheck) {
+bool pathExists(std::string_view pathToCheck) {
   std::error_code pathEC;
-  std::println("Checking for {}...", pathToCheck);
-  if (std::filesystem::exists(pathToCheck, pathEC)) {
-    std::println("{} found", pathToCheck);
-    return true;
-  }
-  if (pathEC) {
-    std::println(stderr, "Error while checking path {}: {}", pathToCheck,
-                 pathEC.message());
-  } else {
-    std::println("{} not found", pathToCheck);
-  }
-  return false;
+  return std::filesystem::exists(pathToCheck, pathEC);
 }

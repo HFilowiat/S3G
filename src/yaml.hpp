@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fifrok
 #pragma once
 
+#include <expected>
 #include <map>
 #include <optional>
 #include <string>
@@ -31,4 +32,4 @@ struct SiteConfig {
   std::vector<Page> pages;
 };
 
-std::optional<SiteConfig> parseConfig(std::string_view path);
+std::expected<SiteConfig, std::string> parseConfig(std::string_view path);

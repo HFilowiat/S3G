@@ -4,6 +4,7 @@
 #include "yaml.hpp"
 #include <cstddef>
 #include <cstdio>
+#include <expected>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -239,34 +240,31 @@ bool writeFile(const std::filesystem::path &path, const std::string &content,
 /// @param htmlTemplates Full paths to the .html snippet templates.
 /// @param outputDirectory Directory the rendered pages are written to.
 /// @return true on success, false on failure (the reason is printed).
-bool generateSite(const SiteConfig &site,
-                  const std::vector<std::filesystem::path> &htmlTemplates,
-                  const std::filesystem::path &outputDirectory) {
+std::expected<void, std::string>
+generateSite(const SiteConfig &site,
+             const std::vector<std::filesystem::path> &htmlTemplates,
+             const std::filesystem::path &outputDirectory) {
   std::map<std::string, std::string> snippets;
   std::string error;
 
   if (!loadSnippets(htmlTemplates, snippets, error)) {
-    std::println(stderr, "Failed to load snippets: {}", error);
-    return false;
+    return std::unexpected("failed to load snippets: " + error);
   }
 
   std::error_code ec;
   std::filesystem::create_directories(outputDirectory, ec);
   if (ec) {
-    std::println(stderr, "Can't create output directory {}: {}",
-                 outputDirectory.string(), ec.message());
-    return false;
+    return std::unexpected("can't create output direcotry " +
+                           outputDirectory.string() + ": " + ec.message());
   }
 
   std::set<std::string> seenPaths;
   for (const Page &page : site.pages) {
     if (page.path.empty()) {
-      std::println(stderr, "Page has an empty path");
-      return false;
+      return std::unexpected("page has an empty path");
     }
     if (seenPaths.contains(page.path)) {
-      std::println(stderr, "Duplicate page path '{}'", page.path);
-      return false;
+      return std::unexpected("duplicate page path '" + page.path + "'");
     }
     seenPaths.insert(page.path);
   }
@@ -274,45 +272,43 @@ bool generateSite(const SiteConfig &site,
   for (const Page &page : site.pages) {
     std::string rendered;
     if (!renderPage(page, site, snippets, rendered, error)) {
-      std::println(stderr, "Failed to render page {}: {}", page.path, error);
-      return false;
+      return std::unexpected("Failed to render page" + page.path + ": " +
+                             error);
     }
     if (!writeFile(outputDirectory / page.path, rendered, error)) {
       std::println(stderr, "Failed to write {}: {}", page.path, error);
-      return false;
+      return std::unexpected("Failed to write " + page.path + ": " + error);
     }
   }
 
   std::println("Rendered {} pages", site.pages.size());
-  return true;
+  return {}; // NOTE: I'm not sure if this is the right way to handle the void
+             // return
 }
 
 ///@brief Copies the static assets directory directly into the output directory
 ///@param sourceDirectory Dir to copy from
 ///@param outputDirectory Dir to copy to (created by generateSite)
 ///@return true on success or when the source is absent, false on error;
-bool copyStatic(const std::filesystem::path &sourceDirectory,
-                const std::filesystem::path &outputDirectory) {
+std::expected<void, std::string>
+copyStatic(const std::filesystem::path &sourceDirectory,
+           const std::filesystem::path &outputDirectory) {
   std::error_code ec;
   if (!std::filesystem::exists(sourceDirectory, ec)) {
-    std::println("No static directory {} found, skipping",
-                 sourceDirectory.string());
-    return true;
+    return std::unexpected("can't create output directory " +
+                           outputDirectory.string() + ": " + ec.message());
   }
   if (ec) {
-    std::println(stderr, "Error while checking static directory {}: {}",
-                 sourceDirectory.string(), ec.message());
-    return false;
+    return std::unexpected("error while checking static directory" +
+                           sourceDirectory.string() + ": " + ec.message());
   }
   const std::filesystem::copy_options options =
       std::filesystem::copy_options::recursive |
       std::filesystem::copy_options::overwrite_existing;
   std::filesystem::copy(sourceDirectory, outputDirectory, options, ec);
   if (ec) {
-    std::println(stderr, "Failed to copy static files from {}: {}",
-                 sourceDirectory.string(), ec.message());
-    return false;
+    return std::unexpected("failed to copy static files from " +
+                           sourceDirectory.string() + ": " + ec.message());
   }
-  std::println("Copied static files from {}", sourceDirectory.string());
-  return true;
+  return {};
 }

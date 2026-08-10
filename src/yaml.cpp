@@ -3,11 +3,12 @@
 #include "yaml.hpp"
 #include <array>
 #include <charconv>
+#include <expected>
+#include <glaze/core/reflect.hpp>
 #include <glaze/glaze.hpp> // for glz::generic
 #include <glaze/json/generic_fwd.hpp>
 #include <glaze/yaml.hpp>
 #include <optional>
-#include <print>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -227,22 +228,19 @@ bool convertSiteConfig(const glz::generic &node, SiteConfig &out,
 
 /// @brief Reads and validates a YAML site config file.
 /// @param path Path to the YAML file to read.
-/// @return The parsed SiteConfig, or std::nullopt on parse or validation
-///         failure (the reason is printed to stderr).
-std::optional<SiteConfig> parseConfig(std::string_view path) {
+/// @return The parsed SiteConfig, or a failure reason.
+std::expected<SiteConfig, std::string> parseConfig(std::string_view path) {
   glz::generic node;
   std::string buffer;
   const glz::error_ctx error = glz::read_file_yaml(node, path, buffer);
   if (error) {
-    std::println(stderr, "Failed to parse YAML: {}",
-                 glz::format_error(error, node));
-    return std::nullopt;
+    return std::unexpected(std::string{"failed to parse YAML: "} +
+                           glz::format_error(error, node));
   }
   SiteConfig site;
   std::string conversionError;
   if (!convertSiteConfig(node, site, conversionError)) {
-    std::println(stderr, "Invalid config: {}", conversionError);
-    return std::nullopt;
+    return std::unexpected("invalid config: " + conversionError);
   }
   return site;
 }

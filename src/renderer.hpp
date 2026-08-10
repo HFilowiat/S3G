@@ -3,11 +3,14 @@
 #pragma once
 #include "yaml.hpp"
 #include <filesystem>
+#include <string>
 #include <vector>
 
-bool generateSite(const SiteConfig &site,
-                  const std::vector<std::filesystem::path> &htmlTemplates,
-                  const std::filesystem::path &outputDirectory);
+std::expected<void, std::string>
+generateSite(const SiteConfig &site,
+             const std::vector<std::filesystem::path> &htmlTemplates,
+             const std::filesystem::path &outputDirectory);
 
-bool copyStatic(const std::filesystem::path &sourceDirectory,
-                const std::filesystem::path &outputDirectory);
+std::expected<void, std::string>
+copyStatic(const std::filesystem::path &sourceDirectory,
+           const std::filesystem::path &outputDirectory);
