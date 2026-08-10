@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fifrok
 
 #include "TestDir.hpp"
-#include "renderer.hpp"
+#include "static.hpp"
 #include <doctest/doctest.h>
 #include <filesystem>
 #include <string>

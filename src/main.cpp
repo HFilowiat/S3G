@@ -3,6 +3,7 @@
 #include "CLI.hpp"
 #include "renderer.hpp"
 #include "scanner.hpp"
+#include "static.hpp"
 #include "yaml.hpp"
 #include <cstdlib>
 #include <expected>
