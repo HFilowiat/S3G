@@ -21,7 +21,7 @@ Roadmap:
 - [x] Parse the `--input` YAML site config (site metadata, navigation, page list with snippet markers) via [glaze](https://github.com/stephenberry/glaze)
 - [x] Render the site: fill each page's snippets from the config and write the pages into `--output`
 - [x] Copy `--static` (default `./static`) verbatim into `--output`
-- [ ] Test suite using doctest
+- [x] Test suite using doctest
 - [ ] `--init`: generate default example snippets and `config.yaml`
 - [ ] Ship a set of simple templates with releases, including some CSS
 - [ ] CMake Release preset
@@ -41,6 +41,14 @@ Roadmap:
 ```bash
 cmake --preset debug
 cmake --build --preset debug
+```
+
+## Tests
+
+The testing suite uses ![doctest](https://github.com/doctest/doctest) v2.5.2 and runs through CTest.
+
+```bash
+ctest --preset debug
 ```
 
 ## Usage
