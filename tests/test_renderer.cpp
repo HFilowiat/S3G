@@ -1,0 +1,222 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (c) 2026 Fifrok
+
+#include "TestDir.hpp"
+#include "renderer.hpp"
+#include "yaml.hpp"
+#include <doctest/doctest.h>
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace {
+///@brief Writes simple snippets: page, navbar, link and card
+void writeDefaultSnippets(const TestDir &directory) {
+  writeTextFile(
+      directory.file("page.html"),
+      R"(<html><head><title>{{siteTitle}} - {{title}}</title></head><body><nav>{{navbar}}</nav>{{items}}</body></html>)");
+  writeTextFile(directory.file("navbar.html"), R"(<nav>{{items}}</nav>)");
+  writeTextFile(directory.file("link.html"),
+                R"(<a href="{{href}}">{{text}}</a>)");
+  writeTextFile(directory.file("card.html"), R"(<div>{{name}}</div>)");
+}
+
+///@brief Template paths for the default snippet set
+///@param directory directory that contains the sinppets
+///@return File paths for generateSite
+std::vector<std::filesystem::path>
+defaultSnippetPaths(const TestDir &directory) {
+  return {directory.file("page.html"), directory.file("navbar.html"),
+          directory.file("link.html"), directory.file("card.html")};
+}
+
+///@brief A minimal site, one page, one card element, no navigation.
+///@return A SiteConfig for generateSite
+SiteConfig minimalSite() {
+  SiteConfig site;
+  site.title = "Site";
+
+  Page page;
+  page.path = "index.html";
+  page.title = "Home";
+
+  Element element;
+  element.snippet = "card";
+  element.values["name"] = "Hello";
+  page.elements.push_back(element);
+  site.pages.push_back(page);
+  return site;
+}
+
+} // namespace
+
+TEST_CASE("generateSite renders a complete page") {
+  TestDir templatesDirectory;
+  writeDefaultSnippets(templatesDirectory);
+
+  SiteConfig site = minimalSite();
+  site.nav.push_back(NavLink{"Home", "index.html"});
+  site.nav.push_back(NavLink{"About", "about.html"});
+
+  TestDir outputDirectory;
+  const std::vector<std::filesystem::path> templates =
+      defaultSnippetPaths(templatesDirectory);
+
+  REQUIRE(generateSite(site, templates, outputDirectory.path()));
+
+  const std::string output = readTextFile(outputDirectory.file("index.html"));
+
+  CHECK(output.find("Site - Home") != std::string::npos);
+  CHECK(output.find(R"(<a href="index.html">Home</a>)") != std::string::npos);
+  CHECK(output.find(R"(<a href="about.html">About</a>)") != std::string::npos);
+  CHECK(output.find("Hello") != std::string::npos);
+  CHECK(output.find("{{") == std::string::npos);
+}
+
+TEST_CASE("generateSite renders nested items") {
+  TestDir templatesDirectory;
+  writeDefaultSnippets(templatesDirectory);
+
+  writeTextFile(templatesDirectory.file("card.html"),
+                R"(<div>{{name}} {{items}}</div>)");
+  writeTextFile(templatesDirectory.file("bullet.html"), R"(<li>{{text}}</li>)");
+
+  SiteConfig site = minimalSite();
+
+  Element &card = site.pages[0].elements[0];
+  card.values["name"] = "List";
+  card.items = std::vector<Element>{
+      Element{"bullet", {{"text", "First"}}, std::nullopt},
+      Element{"bullet", {{"text", "Second"}}, std::nullopt},
+  };
+
+  TestDir outputDirectory;
+
+  std::vector<std::filesystem::path> templates =
+      defaultSnippetPaths(templatesDirectory);
+
+  templates.push_back(templatesDirectory.file("bullet.html"));
+
+  REQUIRE(generateSite(site, templates, outputDirectory.path()));
+
+  const std::string output = readTextFile(outputDirectory.file("index.html"));
+
+  CHECK(output.find("<li>First</li>") != std::string::npos);
+  CHECK(output.find("<li>Second</li>") != std::string::npos);
+  CHECK(output.find("List") != std::string::npos);
+}
+
+// NOTE: not sure if this behaviour is the right choice, leaving the
+// placeholders could be easier to debug for a user
+TEST_CASE("generateSite stripts unset placeholders") {
+  TestDir templatesDirectory;
+
+  writeDefaultSnippets(templatesDirectory);
+
+  writeTextFile(templatesDirectory.file("card.html"),
+                R"(<div>{{name}} {{missing}}</div>)");
+
+  TestDir outputDirectory;
+
+  REQUIRE(generateSite(minimalSite(), defaultSnippetPaths(templatesDirectory),
+                       outputDirectory.path()));
+
+  std::string output = readTextFile(outputDirectory.file("index.html"));
+
+  CHECK(output.find("Hello") != std::string::npos);
+  CHECK(output.find("{{") == std::string::npos);
+}
+
+TEST_CASE("generateSite fails on unknown snippet") {
+  TestDir templatesDirectory;
+
+  writeDefaultSnippets(templatesDirectory);
+
+  SiteConfig site = minimalSite();
+
+  site.pages[0].elements[0].snippet = "ghost";
+  TestDir outputDirectory;
+
+  CHECK_FALSE(generateSite(site, defaultSnippetPaths(templatesDirectory),
+                           outputDirectory.path()));
+}
+
+TEST_CASE("generateSite fails on empty page path") {
+  TestDir templatesDirectory;
+
+  writeDefaultSnippets(templatesDirectory);
+
+  SiteConfig site = minimalSite();
+  site.pages[0].path = "";
+
+  TestDir outputDirectory;
+
+  CHECK_FALSE(generateSite(site, defaultSnippetPaths(templatesDirectory),
+                           outputDirectory.path()));
+}
+
+TEST_CASE("generateSite fails on duplicate page paths") {
+  TestDir templatesDirectory;
+
+  writeDefaultSnippets(templatesDirectory);
+
+  SiteConfig site = minimalSite();
+
+  Page copy = site.pages[0];
+  site.pages.push_back(copy);
+
+  TestDir outputDirectory;
+
+  CHECK_FALSE(generateSite(site, defaultSnippetPaths(templatesDirectory),
+                           outputDirectory.path()));
+}
+
+TEST_CASE("generateSite writes into nested output directories") {
+  TestDir templatesDirectory;
+
+  writeDefaultSnippets(templatesDirectory);
+
+  SiteConfig site = minimalSite();
+  site.pages[0].path = "sub/dir/index.html";
+
+  TestDir outputDirectory;
+
+  REQUIRE(generateSite(site, defaultSnippetPaths(templatesDirectory),
+                       outputDirectory.path()));
+
+  const std::filesystem::path nested =
+      outputDirectory.file("sub/dir/index.html");
+
+  REQUIRE(std::filesystem::exists(nested));
+
+  const std::string output = readTextFile(nested);
+
+  CHECK(output.find("Hello") != std::string::npos);
+}
+
+// NOTE: Just to make sure to lock this in, since this is half the point of
+// this project.
+TEST_CASE("generateSite output is deterministic") {
+  TestDir templatesDirectory;
+
+  writeDefaultSnippets(templatesDirectory);
+
+  SiteConfig site = minimalSite();
+  site.nav.push_back(NavLink{"Home", "index.html"});
+
+  const std::vector<std::filesystem::path> templates =
+      defaultSnippetPaths(templatesDirectory);
+
+  TestDir outputDirectory;
+
+  REQUIRE(generateSite(site, templates, outputDirectory.file("first")));
+  REQUIRE(generateSite(site, templates, outputDirectory.file("second")));
+
+  const std::string first =
+      readTextFile(outputDirectory.file("first/index.html"));
+  const std::string second =
+      readTextFile(outputDirectory.file("second/index.html"));
+
+  CHECK(first == second);
+}
