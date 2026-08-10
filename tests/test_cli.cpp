@@ -65,10 +65,10 @@ TEST_CASE("CLI init flag") {
   CHECK(options.init);
 }
 
-TEST_CASE("isPathFound") {
+TEST_CASE("pathExists") {
   TestDir directory;
   writeTextFile(directory.file("present.txt"), "x");
-  CHECK(isPathFound(directory.file("present.txt").string()));
-  CHECK_FALSE(isPathFound(
+  CHECK(pathExists(directory.file("present.txt").string()));
+  CHECK_FALSE(pathExists(
       directory.file("missing.txt").string())); // check not found path
 }

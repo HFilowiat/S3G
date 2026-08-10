@@ -4,6 +4,7 @@
 #include "TestDir.hpp"
 #include "scanner.hpp"
 #include <doctest/doctest.h>
+#include <expected>
 #include <filesystem>
 #include <vector>
 
@@ -14,9 +15,12 @@ TEST_CASE("findHtmlFiles finds .html") {
   std::filesystem::create_directories(directory.file("sub"));
   writeTextFile(directory.file("sub/c.html"), "");
 
-  const std::vector<std::filesystem::path> found =
+  const std::expected<std::vector<std::filesystem::path>, std::string> result =
       findHtmlFiles(directory.path());
 
+  REQUIRE(result.has_value());
+
+  const std::vector<std::filesystem::path> &found = *result;
   CHECK(found.size() == 2);
 
   bool sawA = false;
@@ -33,8 +37,13 @@ TEST_CASE("findHtmlFiles finds .html") {
 TEST_CASE("findHtmlFiles on empty directory") {
   TestDir directory;
 
-  const std::vector<std::filesystem::path> found =
+  const std::expected<std::vector<std::filesystem::path>, std::string> result =
       findHtmlFiles(directory.path());
+
+  REQUIRE(result.has_value());
+
+  const std::vector<std::filesystem::path> &found = *result;
+
   CHECK(found.empty());
 }
 
@@ -46,8 +55,13 @@ TEST_CASE("findHtmlFiles respects the depth cap") {
   writeTextFile(
       directory.file("l1/l2/l3/l4/l5/l6/too_greedily_and_too_deep.html"), "");
 
-  const std::vector<std::filesystem::path> found =
+  const std::expected<std::vector<std::filesystem::path>, std::string> result =
       findHtmlFiles(directory.path());
+
+  REQUIRE(result.has_value());
+
+  const std::vector<std::filesystem::path> &found = *result;
+
   CHECK(found.size() == 2);
   for (const std::filesystem::path &path : found) {
     CHECK(path.filename() !=

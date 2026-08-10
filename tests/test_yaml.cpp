@@ -3,8 +3,8 @@
 #include "TestDir.hpp"
 #include "yaml.hpp"
 #include <doctest/doctest.h>
+#include <expected>
 #include <map>
-#include <optional>
 #include <string>
 #include <string_view>
 
@@ -12,7 +12,7 @@ namespace {
 ///@brief Parses YAML text written to a throwaway file
 ///@param contents Site config text
 ///@return The parsed SiteConfig, or std::nullopt on fail
-std::optional<SiteConfig> parse(std::string_view contents) {
+std::expected<SiteConfig, std::string> parse(std::string_view contents) {
   TestDir directory;
   writeTextFile(directory.file("config.yaml"), contents);
   return parseConfig(directory.file("config.yaml").string());
@@ -28,7 +28,7 @@ void expectRejected(const std::string &name, std::string_view contents) {
 } // namespace
 
 TEST_CASE("parseConfig parses a full config") {
-  const std::optional<SiteConfig> site = parse(R"(
+  const std::expected<SiteConfig, std::string> site = parse(R"(
 title: My Site
 nav:
   - text: Home
@@ -71,7 +71,7 @@ pages:
 // TODO: Think about a more readable way of making these tests
 
 TEST_CASE("parseConfig casts scalar values to strings") {
-  const std::optional<SiteConfig> site = parse(R"(
+  const std::expected<SiteConfig, std::string> site = parse(R"(
 title: Site
 pages:
   - path: index.html
@@ -93,7 +93,7 @@ pages:
 }
 
 TEST_CASE("parseConfig allows missing nav") {
-  const std::optional<SiteConfig> site = parse(R"(
+  const std::expected<SiteConfig, std::string> site = parse(R"(
 title: Site
 pages:
   - path: index.html
@@ -247,7 +247,7 @@ TEST_CASE("parseConfig rejects invalid YAML") {
 
 TEST_CASE("parseConfig on missing file") {
   TestDir directory;
-  const std::optional<SiteConfig> site =
+  const std::expected<SiteConfig, std::string> site =
       parseConfig(directory.file("missing.yaml").string());
   CHECK_FALSE(site.has_value());
 }

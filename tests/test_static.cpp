@@ -24,7 +24,7 @@ TEST_CASE("copyStatic copies files") {
   REQUIRE(std::filesystem::exists(copiedImage));
 
   CHECK(readTextFile(copiedStyle) == "body {}");
-  CHECK(readTextFile(copiedStyle) == "data");
+  CHECK(readTextFile(copiedImage) == "data");
 }
 
 TEST_CASE("copyStatic overwrites existing files") {
