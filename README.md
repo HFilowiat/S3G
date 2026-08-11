@@ -26,7 +26,7 @@ Roadmap:
 - [ ] Ship a set of simple templates with releases, including some CSS
 - [ ] CMake Release preset
 - [ ] Multi-target output; render the element tree to RSS/Atom, `sitemap.xml`, JSON-LD, OpenGraph, and a `search.json` index
-- [ ] Template engine: `when:` conditionals and `each:` loops (optional placeholders, one data entry to many cards)
+- [x] Template engine: `{{#when}}` conditionals and `{{#each}}` loops over lists, with scope chain value lookup. Loops are preview only, until YAML can feed lists.
 - [ ] Snippet schemas: per-template field declarations, config validated against them, JSON Schema emitted for editor autocompletion
 - [ ] localizations: per element rendering locale subdirectories (will try to introduce no new dependencies)
 
@@ -76,11 +76,28 @@ The config is parsed as real YAML, so anchors and aliases work for reusing value
   text: *tagline
 ```
 
-Merge keys (`<<:`) are not supported yet, but will be 
+Merge keys (`<<:`) are not supported yet (as per glaze docs), but will be; either when glaze does support them, or I write a workaround.
 
-## Value escaping
+## Templates
+
+Every `.html` file inside `--templates` is a snippet; each snippet can be filled with values from the config. Pages render their elements through a tree-walking engine that compiles each snippet.
+
+- `{{name}}` - replaced with the value `name`, unset values collapse to empty text.
+- `{{items}}` - reserved slot that renders the child elements (or navigation links) of the current entry.
+- `{{navbar}}` - reserved slot that renders the site navigation.
+- `{{siteTitle}}` and `{{title}}` - page-level values from the site title and page title.
+- `{{#when key}}…{{/when}}` - renders the body only when `key` has a non-empty value or a non-empty list.
+- `{{#each key}}…{{/each}}` - renders the body once per entry of the list `key`.
+
+Blocks can nest. Unmatched/mismatched/unknown block tags are parse errors and abort the build. Values are lookup through the scope chain, so a nested element can reference a value set on a parent element/on the page.
+
+`{{#each}}` is preview only for now. The engine can already handle lists, but the YAML config can't yet.
+
+## Values and escaping
 
 Values from the config are substituted into templates verbatim, there is no HTML escaping. This lets fields like `description` carry markup, but means you are responsible for escaping `&`, `<`, `>` etc. in the YAML. Placeholders left unset (e.g. an `image` with no value) collapse to empty text.
+
+A value that itself contains `{{` is inserted literally and left untouched, it's not parsed as a placeholder.
 
 ## License
 
