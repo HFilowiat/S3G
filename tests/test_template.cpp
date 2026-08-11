@@ -1,0 +1,323 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fifrok
+
+#include "template.hpp"
+#include <doctest/doctest.h>
+#include <expected>
+#include <map>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace {
+
+///@brief Compiles a set of named templates into a snippet map
+///@param texts Snippet name to source text
+///@return The compiled snippets, or a description of the parse error
+std::expected<std::map<std::string, std::vector<tpl::Node>>, std::string>
+compile(std::map<std::string, std::string> texts) {
+  std::map<std::string, std::vector<tpl::Node>> snippets;
+
+  for (const std::pair<const std::string, std::string> &entry : texts) {
+
+    const std::expected<std::vector<tpl::Node>, std::string> parsed =
+        tpl::parseTemplate(entry.second);
+
+    if (!parsed) {
+      return std::unexpected(parsed.error());
+    }
+
+    snippets[entry.first] = *parsed;
+  }
+  return snippets;
+}
+
+/// @brief Parses and renders template text against a frame, no navbar.
+/// @param text Template source.
+/// @param frame Context frame.
+/// @param snippets Compiled snippets for child frames.
+/// @return The rendered output, or a failure reason.
+std::expected<std::string, std::string>
+renderText(const std::string &text, const tpl::Frame &frame,
+           const std::map<std::string, std::vector<tpl::Node>> &snippets) {
+  const std::expected<std::vector<tpl::Node>, std::string> parsed =
+      tpl::parseTemplate(text);
+  if (!parsed) {
+    return std::unexpected(parsed.error());
+  }
+  std::string out;
+  const std::expected<void, std::string> result =
+      tpl::renderTemplate(*parsed, frame, snippets, nullptr, out);
+  if (!result) {
+    return std::unexpected(result.error());
+  }
+  return out;
+}
+
+/// @brief A frame with a snippet name and nothing else.
+/// @param name Snippet name.
+/// @return The frame.
+tpl::Frame frameWith(std::string name) {
+  tpl::Frame frame;
+  frame.snippet = std::move(name);
+  return frame;
+}
+
+} // namespace
+
+TEST_CASE("parseTemplate comiples text and value nodes") {
+  const std::expected<std::vector<tpl::Node>, std::string> parsed =
+      tpl::parseTemplate("a{{b}}c");
+
+  REQUIRE(parsed.has_value());
+  REQUIRE(parsed->size() == 3);
+
+  CHECK(parsed->at(0).kind == tpl::Node::Kind::Text);
+  CHECK(parsed->at(0).text == "a");
+
+  CHECK(parsed->at(1).kind == tpl::Node::Kind::Value);
+  CHECK(parsed->at(1).name == "b");
+
+  CHECK(parsed->at(2).kind == tpl::Node::Kind::Text);
+  CHECK(parsed->at(2).text == "c");
+}
+
+TEST_CASE("parseTemplate trims whitespace inside braces") {
+  const std::expected<std::vector<tpl::Node>, std::string> parsed =
+      tpl::parseTemplate("{{ title }}");
+
+  REQUIRE(parsed.has_value());
+  REQUIRE(parsed->size() == 1);
+
+  CHECK(parsed->at(0).kind == tpl::Node::Kind::Value);
+  CHECK(parsed->at(0).name == "title");
+}
+
+TEST_CASE("parseTemplate compiles slot nodes") {
+  const std::expected<std::vector<tpl::Node>, std::string> parsed =
+      tpl::parseTemplate("{{items}}{{navbar}}");
+
+  REQUIRE(parsed.has_value());
+  REQUIRE(parsed->size() == 2);
+
+  CHECK(parsed->at(0).kind == tpl::Node::Kind::ItemsSlot);
+  CHECK(parsed->at(1).kind == tpl::Node::Kind::NavbarSlot);
+}
+
+TEST_CASE("parseTemplate rejects unmatched block tags") {
+  CHECK_FALSE(tpl::parseTemplate("{{#when key}}"));
+  CHECK_FALSE(tpl::parseTemplate("{{/when}}"));
+  CHECK_FALSE(tpl::parseTemplate("{{#when x}}{{#each y}}{{/when}}{{/each}}"));
+  CHECK_FALSE(tpl::parseTemplate("{{#whenx}}"));
+  CHECK_FALSE(tpl::parseTemplate("{{#when}}"));
+  CHECK_FALSE(tpl::parseTemplate("{{/bogus}}"));
+  CHECK_FALSE(tpl::parseTemplate("{{#each key}}"));
+}
+
+TEST_CASE("values render from the frame") {
+  tpl::Frame frame = frameWith("main");
+  frame.values["name"] = "Hello";
+
+  const std::expected<std::string, std::string> out =
+      renderText("Hi {{name}}", frame, {});
+
+  REQUIRE(out.has_value());
+
+  CHECK(*out == "Hi Hello");
+}
+
+TEST_CASE("missing values render empty") {
+  tpl::Frame frame = frameWith("main");
+  frame.values["name"] = "Hello";
+
+  const std::expected<std::string, std::string> out =
+      renderText("{{name}} {{missing}}", frame, {});
+
+  REQUIRE(out.has_value());
+
+  CHECK(*out == "Hello ");
+}
+
+TEST_CASE("values are inserted literally even when they contain {{") {
+  tpl::Frame frame = frameWith("main");
+  frame.values["v"] = "a{{b}}c";
+
+  const std::expected<std::string, std::string> out =
+      renderText("{{v}}", frame, {});
+
+  REQUIRE(out.has_value());
+
+  CHECK(*out == "a{{b}}c");
+}
+
+TEST_CASE("when renders only for non-empty values") {
+  tpl::Frame frame = frameWith("main");
+  frame.values["flag"] = "yes";
+
+  const std::expected<std::string, std::string> first =
+      renderText("{{#when flag}}on{{/when}}", frame, {});
+
+  REQUIRE(first.has_value());
+
+  CHECK(*first == "on");
+
+  frame.values["flag"] = "";
+
+  const std::expected<std::string, std::string> second =
+      renderText("{{#when flag}}on{{/when}}", frame, {});
+
+  REQUIRE(second.has_value());
+
+  CHECK(second->empty());
+
+  frame.values.clear();
+  const std::expected<std::string, std::string> third =
+      renderText("{{#when flag}}on{{/when}}", frame, {});
+
+  REQUIRE(third.has_value());
+
+  CHECK(third->empty());
+}
+TEST_CASE("each iterates a list value") {
+  tpl::Frame frame = frameWith("main");
+  tpl::Frame first;
+  first.values["name"] = "a";
+
+  tpl::Frame second;
+  second.values["name"] = "b";
+  frame.lists["tags"].push_back(std::move(first));
+  frame.lists["tags"].push_back(std::move(second));
+
+  const std::expected<std::string, std::string> out =
+      renderText("{{#each tags}}<x>{{name}}</x>{{/each}}", frame, {});
+
+  REQUIRE(out.has_value());
+
+  CHECK(*out == "<x>a</x><x>b</x>");
+}
+
+TEST_CASE("missing each list renders nothing") {
+  tpl::Frame frame = frameWith("main");
+
+  const std::expected<std::string, std::string> out =
+      renderText("{{#each tags}}<x>{{name}}</x>{{/each}}", frame, {});
+
+  REQUIRE(out.has_value());
+
+  CHECK(out->empty());
+}
+TEST_CASE("each and when nest") {
+  tpl::Frame frame = frameWith("main");
+  tpl::Frame first;
+  first.values["name"] = "a";
+  first.values["on"] = "yes";
+
+  tpl::Frame second;
+  second.values["name"] = "b";
+  frame.lists["tags"].push_back(std::move(first));
+  frame.lists["tags"].push_back(std::move(second));
+
+  const std::expected<std::string, std::string> out = renderText(
+      "{{#each tags}}{{#when on}}Y{{name}}{{/when}}{{/each}}", frame, {});
+
+  REQUIRE(out.has_value());
+
+  CHECK(*out == "Ya");
+}
+TEST_CASE("items slot renders child frames with their own snippets") {
+  const std::expected<std::map<std::string, std::vector<tpl::Node>>,
+                      std::string>
+      snippets = compile({{"outer", "A{{items}}B"}, {"inner", "[{{text}}]"}});
+
+  REQUIRE(snippets.has_value());
+
+  tpl::Frame inner;
+  inner.snippet = "inner";
+  inner.values["text"] = "hi";
+
+  tpl::Frame outer;
+  outer.snippet = "outer";
+  outer.children.push_back(std::move(inner));
+
+  const std::expected<std::string, std::string> out =
+      renderText("A{{items}}B", outer, *snippets);
+
+  REQUIRE(out.has_value());
+
+  CHECK(*out == "A[hi]B");
+}
+
+TEST_CASE("navbar slot renders the navbar frame") {
+  const std::expected<std::map<std::string, std::vector<tpl::Node>>,
+                      std::string>
+      snippets = compile({{"page", "{{navbar}}|{{items}}"},
+                          {"navbar", "N{{items}}"},
+                          {"link", "<a>{{text}}</a>"}});
+
+  REQUIRE(snippets.has_value());
+
+  tpl::Frame link;
+  link.snippet = "link";
+  link.values["text"] = "Home";
+
+  tpl::Frame navbar;
+  navbar.snippet = "navbar";
+  navbar.children.push_back(std::move(link));
+
+  tpl::Frame page;
+  page.snippet = "page";
+
+  const std::expected<std::vector<tpl::Node>, std::string> parsed =
+      tpl::parseTemplate("{{navbar}}|{{items}}");
+
+  REQUIRE(parsed.has_value());
+
+  std::string out;
+
+  const std::expected<void, std::string> result =
+      tpl::renderTemplate(*parsed, page, *snippets, &navbar, out);
+
+  REQUIRE(result.has_value());
+
+  CHECK(out == "N<a>Home</a>|");
+}
+
+TEST_CASE("value lookup walks up the scope chain") {
+  const std::expected<std::map<std::string, std::vector<tpl::Node>>,
+                      std::string>
+      snippets = compile(
+          {{"outer", "{{site}}|{{items}}"}, {"inner", "{{site}}|{{name}}"}});
+
+  REQUIRE(snippets.has_value());
+
+  tpl::Frame inner;
+  inner.snippet = "inner";
+  inner.values["name"] = "N";
+
+  tpl::Frame outer;
+  outer.snippet = "outer";
+  outer.values["site"] = "S";
+  outer.children.push_back(std::move(inner));
+
+  const std::expected<std::string, std::string> out =
+      renderText("{{site}}|{{items}}", outer, *snippets);
+
+  REQUIRE(out.has_value());
+
+  CHECK(*out == "S|S|N");
+}
+
+TEST_CASE("renderTemplate fails on unknown child snippet") {
+  tpl::Frame child;
+  child.snippet = "ghost";
+
+  tpl::Frame outer;
+  outer.snippet = "outer";
+  outer.children.push_back(std::move(child));
+
+  const std::expected<std::string, std::string> result =
+      renderText("{{items}}", outer, {});
+
+  CHECK_FALSE(result.has_value());
+  CHECK(result.error().find("unknown snippet 'ghost'") != std::string::npos);
+}
