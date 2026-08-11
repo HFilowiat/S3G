@@ -13,9 +13,9 @@ namespace {
 constexpr int maxDepth = 5;
 } // namespace
 
-/// @brief Recusively collets every .html file in a given root directory.
+/// @brief Recursively collects every .html file in a given root directory
 /// @param templatesDirectory Directory to scan
-/// @return Full paths of all .html files found.
+/// @return Full paths of all .html files found, or the reason for failure
 std::expected<std::vector<std::filesystem::path>, std::string>
 findHtmlFiles(const std::filesystem::path &templatesDirectory) {
   std::vector<std::filesystem::path> htmlFiles;

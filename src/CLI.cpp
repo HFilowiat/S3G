@@ -46,9 +46,9 @@ std::expected<CliOptions, int> parseArgs(int argc, char *argv[]) {
   return options;
 }
 
-/// @brief Checks if a path exists, printing status info.
+/// @brief Checks if a path exists
 /// @param pathToCheck Path to run std::filesystem::exists() on.
-/// @return true if the path exists false if not found or on error
+/// @return true if the path exists, false if not found or an error
 bool pathExists(std::string_view pathToCheck) {
   std::error_code pathEC;
   return std::filesystem::exists(pathToCheck, pathEC);

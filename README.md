@@ -1,6 +1,6 @@
 # S3G | Simple Static Site Generator
 
-A small CLI static site generator written in C++23. S3G collects `.html` snippets from a templates directory and builds a static HTML site from one YAML config. Snippets are the building blocks and the config drives which render and with what content. 
+A small CLI static site generator written in C++23. S3G collects `.html` snippets from a templates directory and builds a static HTML site from one YAML config. Snippets are the building blocks and the config drives which render and with what content.
 
 > While technically usable, this project is very early stage and not user ready.
 
