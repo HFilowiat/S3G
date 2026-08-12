@@ -172,6 +172,23 @@ bool convertPage(const glz::generic &node, Page &out, std::string &error) {
   }
 
   out.title = object.at("title").get<std::string>();
+
+  if (object.contains("date")) {
+    if (!object.at("date").is_string()) {
+      error = "page key 'date' must be a string";
+      return false;
+    }
+    out.date = object.at("date").get<std::string>();
+  }
+
+  if (object.contains("description")) {
+    if (!object.at("description").is_string()) {
+      error = "page key 'description' must be a string";
+      return false;
+    }
+    out.description = object.at("description").get<std::string>();
+  }
+
   if (!object.contains("elements") || !object.at("elements").is_array()) {
     error = "page requires list key 'elements'";
     return false;
@@ -210,7 +227,7 @@ bool convertSiteConfig(const glz::generic &node, SiteConfig &out,
   const glz::generic::object_t &object = node.get<glz::generic::object_t>();
   for (const std::pair<std::string, glz::generic> &entry : object) {
     const std::string &key = entry.first;
-    if (key != "title" && key != "nav" && key != "pages") {
+    if (key != "title" && key != "url" && key != "nav" && key != "pages") {
       error = "unknown config key '" + key + "'";
       return false;
     }
@@ -220,6 +237,15 @@ bool convertSiteConfig(const glz::generic &node, SiteConfig &out,
     return false;
   }
   out.title = object.at("title").get<std::string>();
+
+  if (object.contains("url")) {
+    if (!object.at("url").is_string()) {
+      error = "config key 'url' must be a string";
+      return false;
+    }
+    out.url = object.at("url").get<std::string>();
+  }
+
   if (object.contains("nav")) {
     const glz::generic &nav = object.at("nav");
     if (!nav.is_array()) {

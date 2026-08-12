@@ -296,3 +296,74 @@ pages:
   REQUIRE(site.has_value());
   CHECK(site->pages[0].path == "docs/index.html");
 }
+
+TEST_CASE("parseConfig parses site url and page metadata") {
+  const std::expected<SiteConfig, std::string> site = parse(R"(
+title: My Site
+url: https://example.com
+pages:
+  - path: index.html
+    title: Home
+    date: 2026-08-11
+    description: The homepage.
+    elements:
+      - snippet: card
+)");
+
+  REQUIRE(site.has_value());
+
+  CHECK(site->url == "https://example.com");
+
+  REQUIRE(site->pages.size() == 1);
+
+  CHECK(site->pages[0].date == "2026-08-11");
+  CHECK(site->pages[0].description == "The homepage.");
+}
+
+TEST_CASE("parseConfig leaves url, date and description empty when omitted") {
+
+  const std::expected<SiteConfig, std::string> site = parse(R"(
+title: My Site
+pages:
+  - path: index.html
+    title: Home
+    elements:
+      - snippet: card
+)");
+
+  REQUIRE(site.has_value());
+
+  CHECK(site->url.empty());
+  CHECK(site->pages[0].date.empty());
+  CHECK(site->pages[0].description.empty());
+}
+
+TEST_CASE("parseConfig rejects invalid url and page metadata") {
+
+  expectRejected("url not a string", R"(title: x
+url: [1, 2]
+pages:
+  - path: i.html
+    title: t
+    elements:
+      - snippet: a
+)");
+
+  expectRejected("page date not a string", R"(title: x
+pages:
+  - path: i.html
+    title: t
+    date: [1]
+    elements:
+      - snippet: a
+)");
+
+  expectRejected("page description not a string", R"(title: x
+pages:
+  - path: i.html
+    title: t
+    description: [1]
+    elements:
+      - snippet: a
+)");
+}

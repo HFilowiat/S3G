@@ -21,11 +21,14 @@ struct Element {
 struct Page {
   std::string path;
   std::string title;
+  std::string date;
+  std::string description;
   std::vector<Element> elements;
 };
 
 struct SiteConfig {
   std::string title;
+  std::string url;
   std::vector<NavLink> nav;
   std::vector<Page> pages;
 };
