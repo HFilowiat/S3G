@@ -1,5 +1,7 @@
 <article class="background">
   <h2 class="main">{{title}}</h2>
-  <p class="main">{{author}} · <time datetime="{{date}}">{{date}}</time></p>
+  {{#when author}}
+  <p class="main">{{author}} | <time datetime="{{date}}">{{date}}</time></p>
+  {{/when}}
   {{items}}
 </article>

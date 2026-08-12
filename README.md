@@ -89,7 +89,9 @@ Every `.html` file inside `--templates` is a snippet; each snippet can be filled
 - `{{#when key}}…{{/when}}` - renders the body only when `key` has a non-empty value or a non-empty list.
 - `{{#each key}}…{{/each}}` - renders the body once per entry of the list `key`.
 
-Blocks can nest. Unmatched/mismatched/unknown block tags are parse errors and abort the build. Values are lookup through the scope chain, so a nested element can reference a value set on a parent element/on the page.
+Blocks can nest. Unmatched/mismatched/unknown block tags are parse errors and abort the build. Values are looked up through the scope chain, so a nested element can reference a value set on a parent element/on the page.
+
+The shipped snippets use `{{#when}}` for optional fields, so an unset value doesn't leave an empty tag behind.
 
 `{{#each}}` is preview only for now. The engine can already handle lists, but the YAML config can't yet.
 

@@ -5,12 +5,14 @@
   --bg: #ffffff;
   --text: #111111;
   --border: #dddddd;
+  --accent: #2563eb;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #111111;
     --text: #eeeeee;
     --border: #333333;
+    --accent: #93c5fd;
   }
 }
 * {
@@ -32,7 +34,7 @@ body {
   background-color: var(--bg);
 }
 .accent {
-  color: var(--text);
+  color: var(--accent);
   text-decoration: none;
 }
 a.accent:hover {
@@ -100,4 +102,17 @@ img {
 }
 .card h3 {
   margin-bottom: 0.5rem;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 40rem) {
+  .hero {
+    padding: 2.5rem 1.25rem;
+  }
+  .hero h1 {
+    font-size: 2rem;
+  }
 }
