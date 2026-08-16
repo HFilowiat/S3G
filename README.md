@@ -1,6 +1,6 @@
 # S3G | Simple Static Site Generator
 
-An experimental static site generator written in C++23 that acts as a small document compiler, using YAML to define structure and reusable HTML snippets as building blocks.
+An experimental static site generator written in C++23 that acts like a small document compiler, using YAML to define structure and reusable HTML snippets as building blocks.
 
 > While technically usable, this project is still in an early stage of development and isn't recommended for serious use. The core pipeline works, but the configuration and template language are still changing and several major planned features aren't implemented
 
@@ -46,6 +46,8 @@ An experimental static site generator written in C++23 that acts as a small docu
 - [ ] `--init`: generate default example snippets, static assets, and `config.yaml` 
 - [ ] Ship a set of simple templates with releases, including some CSS
 - [x] CMake Release preset
+- [ ] Compiler-like, rust inspired, diagnostics: source file and line/column locations, highlighted source spans and contextual help for parser and validation errors
+- [ ] a `sg3 --serve` live preview that; watches `config.yaml`, templates, prose, and `static/` for changes; runs the build when something changes; serves the generated project over HTTP
 
 ## Requirements
 
@@ -123,4 +125,4 @@ A value that itself contains `{{` is inserted literally and left untouched, it's
 Dual licensing:
 
 - `src/` - AGPL-3.0-or-later, see [LICENSE](LICENSE).
-- `templates/` and `static/` - MIT, see `templates/LICENSE` and `static/LICENSE`.
+- `templates/` and `static/` - MIT, see [templates/LICENSE](templates/LICENSE) and [static/LICENSE](static/LICENSE).
