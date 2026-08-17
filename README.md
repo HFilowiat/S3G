@@ -4,9 +4,9 @@ An experimental static site generator written in C++23 that acts like a small do
 
 > While technically usable, this project is still in an early stage of development and isn't recommended for serious use. The core pipeline works, but the configuration and template language are still changing and several major planned features aren't implemented
 
-## How it will work
+## How this works
 
-1. **Templates** - every `.html` file inside `--templates` (including subdirectories) is a snippet/building block. Its filename stem is the snippet name, so `foo/card.html` and `bar/card.html` collide as they both would be defined as `card`
+1. **Templates** - every `.html` file inside `--templates` (including subdirectories) is a snippet. Its filename stem is the snippet name, so `foo/card.html` and `bar/card.html` collide as they both would be defined as `card`
 2. **Site config** - `--input` points to a YAML file that describes the site: title and metadata, navigation, and pages whose elements select snippets and provide their content.
 3. **Output** - the generator renders each page from the snippet building blocks and the site config into `--output`.
 
@@ -14,7 +14,7 @@ An experimental static site generator written in C++23 that acts like a small do
 
 **The core pipeline is implemented**: `--templates` and `--input` are validated, the templates directory is recursively scanned for `.html` snippets, the YAML site config is parsed, every page is rendered into `--output`, and `--static` contents are copied verbatim into `--output`. Pages are built by combining the snippets selected in the site configuration with their provided content.
 
-### Roadmap:
+### Roadmap
 
 #### Core compiler
 
@@ -24,14 +24,14 @@ An experimental static site generator written in C++23 that acts like a small do
 - [x] Render the site: fill each page's snippets from the config and write the pages into `--output`
 - [x] Template engine with nested snippets and scope-chain value lookup
 - [x] `{{#when}}` conditionals
-- [ ] `{{#each}}` loops over lists
+- [x] `{{#each}}` loops over lists
 - [ ] `{{#from path}}` for loading prose from external sources
   - [ ] Prose AST for parsing different prose formats into a common representation before rendering to HTML
 - [ ] Snippet schemas:
   - [ ] per-template field declarations
   - [ ] configuration validation against schemas
   - [ ] JSON Schema generation for editor autocompletion
-
+- [ ] incremental builds, only regenerate pages affected by changes to templates, configuration or prose/content
 
 #### Output
 
@@ -48,6 +48,7 @@ An experimental static site generator written in C++23 that acts like a small do
 - [x] CMake Release preset
 - [ ] Compiler-like, rust inspired, diagnostics: source file and line/column locations, highlighted source spans and contextual help for parser and validation errors
 - [ ] a `sg3 --serve` live preview that; watches `config.yaml`, templates, prose, and `static/` for changes; runs the build when something changes; serves the generated project over HTTP
+- [ ] a `--check` validation, compile without writing the output
 
 ## Requirements
 
@@ -106,13 +107,21 @@ Every `.html` file inside `--templates` is a snippet; each snippet can be filled
 - `{{navbar}}` - reserved slot that renders the site navigation.
 - `{{siteTitle}}` and `{{title}}` - page-level values from the site title and page title.
 - `{{#when key}}…{{/when}}` - renders the body only when `key` has a non-empty value or a non-empty list.
-- `{{#each key}}…{{/each}}` - renders the body once per entry of the list `key`.
+- `{{#each key}}…{{/each}}` - List data is defined under `.lists` in the config. Each entry's `data` values are accessible inside the loop body:
 
+```yaml
+snippet: featureList
+   lists:
+     features:
+       - data:
+           text: .html files as snippets
+       - data:
+           text: One YAML file configures the whole site
+
+```
 Blocks can nest. Unmatched/mismatched/unknown block tags are parse errors and abort the build. Values are looked up through the scope chain, so a nested element can reference a value set on a parent element/on the page.
 
 The shipped snippets use `{{#when}}` for optional fields, so an unset value doesn't leave an empty tag behind.
-
-`{{#each}}` is implemented in the template engine, but YAML list values aren't ready for it yet.
 
 ## Values and escaping
 
