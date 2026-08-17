@@ -53,24 +53,20 @@ pages:
             text: Every .html file in the templates directory is a snippet. The config picks which snippets render and with what content.
           - snippet: paragraph
             text: Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.
-      - snippet: section
+      - snippet: featureList
         title: Features
+        lists:
+          features:
+            - data:
+                text: .html files as snippets
+            - data:
+                text: One YAML file configures the whole site
+            - data:
+                text: Compiled C++23 binary, nothing to install
         items:
-          - snippet: list
-            items:
-              - snippet: listItem
-                items:
-                  - snippet: paragraph
-                    text: .html files as snippets
-              - snippet: listItem
-                items:
-                  - snippet: paragraph
-                    text: One YAML file configures the whole site
-              - snippet: listItem
-                items:
-                  - snippet: paragraph
-                    text: Compiled C++23 binary, nothing to install
           - snippet: image
+            src: logo.svg
+            alt: S3G logo
             src: logo.svg
             alt: S3G logo
       - snippet: footer
