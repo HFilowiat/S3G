@@ -87,8 +87,8 @@ TEST_CASE("generateSite renders nested items") {
   Element &card = site.pages[0].elements[0];
   card.values["name"] = "List";
   card.items = std::vector<Element>{
-      Element{"bullet", {{"text", "First"}}, std::nullopt},
-      Element{"bullet", {{"text", "Second"}}, std::nullopt},
+      Element{"bullet", {{"text", "First"}}, std::nullopt, std::nullopt},
+      Element{"bullet", {{"text", "Second"}}, std::nullopt, std::nullopt},
   };
 
   TestDir outputDirectory;
@@ -219,4 +219,41 @@ TEST_CASE("generateSite output is deterministic") {
       readTextFile(outputDirectory.file("second/index.html"));
 
   CHECK(first == second);
+}
+
+TEST_CASE("generateSite renders each lists") {
+  TestDir templatesDirectory;
+  writeTextFile(templatesDirectory.file("page.html"),
+                R"(<html><body>{{items}}</body></html>)");
+  writeTextFile(templatesDirectory.file("list.html"),
+                R"({{#each posts}}<div>{{title}}</div>{{/each}})");
+
+  SiteConfig site;
+  site.title = "Site";
+
+  Page page;
+  page.path = "index.html";
+  page.title = "Home";
+
+  Element element;
+  element.snippet = "list";
+  element.lists = std::map<std::string, std::vector<ListEntry>>{
+      {"posts",
+       {ListEntry{"", {{"title", "Hello"}}},
+        ListEntry{"", {{"title", "World"}}}}}};
+  page.elements.push_back(std::move(element));
+  site.pages.push_back(std::move(page));
+
+  TestDir outputDirectory;
+  const std::vector<std::filesystem::path> templates = {
+      templatesDirectory.file("page.html"),
+      templatesDirectory.file("list.html")};
+
+  REQUIRE(generateSite(site, templates, outputDirectory.path()));
+
+  const std::string output = readTextFile(outputDirectory.file("index.html"));
+
+  CHECK(output.find("<div>Hello</div>") != std::string::npos);
+  CHECK(output.find("<div>World</div>") != std::string::npos);
+  CHECK(output.find("{{") == std::string::npos);
 }

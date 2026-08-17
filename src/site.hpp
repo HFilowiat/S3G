@@ -12,10 +12,16 @@ struct NavLink {
   std::string href;
 };
 
+struct ListEntry {
+  std::string name;
+  std::map<std::string, std::string> data;
+};
+
 struct Element {
   std::string snippet;
   std::map<std::string, std::string> values;
   std::optional<std::vector<Element>> items;
+  std::optional<std::map<std::string, std::vector<ListEntry>>> lists;
 };
 
 struct Page {

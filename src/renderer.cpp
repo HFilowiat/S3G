@@ -3,16 +3,13 @@
 #include "renderer.hpp"
 #include "site.hpp"
 #include "template.hpp"
-#include <cstddef>
 #include <expected>
 #include <filesystem>
 #include <fstream>
-#include <istream>
 #include <iterator>
 #include <map>
 #include <set>
 #include <string>
-#include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -66,6 +63,18 @@ void buildElementFrame(const Element &element, tpl::Frame &out) {
       tpl::Frame childFrame;
       buildElementFrame(child, childFrame);
       out.children.push_back(std::move(childFrame));
+    }
+  }
+  if (element.lists) {
+    for (const auto &[listName, entries] : *element.lists) {
+      for (const ListEntry &entry : entries) {
+        tpl::Frame itemFrame;
+        itemFrame.values = entry.data;
+        if (!entry.name.empty()) {
+          itemFrame.values["name"] = entry.name;
+        }
+        out.lists[listName].push_back(std::move(itemFrame));
+      }
     }
   }
 }

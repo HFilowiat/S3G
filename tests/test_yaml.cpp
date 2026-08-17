@@ -367,3 +367,80 @@ pages:
       - snippet: a
 )");
 }
+
+TEST_CASE("parseConfig parses lists") {
+  const std::expected<SiteConfig, std::string> site = parse(R"(
+title: Site
+pages:
+  - path: index.html
+    title: Home
+    elements:
+      - snippet: card
+        lists:
+          posts:
+            - data:
+                title: Hello
+            - name: Post Two
+              data:
+                title: World
+          tags:
+            - data:
+                label: C++
+)");
+  REQUIRE(site.has_value());
+
+  REQUIRE(site->pages.size() == 1);
+  REQUIRE(site->pages[0].elements.size() == 1);
+
+  const Element &element = site->pages[0].elements[0];
+  REQUIRE(element.lists.has_value());
+
+  const auto &lists = *element.lists;
+  REQUIRE(lists.size() == 2);
+  REQUIRE(lists.at("posts").size() == 2);
+  CHECK(lists.at("posts")[0].data.at("title") == "Hello");
+  CHECK(lists.at("posts")[0].name.empty());
+  CHECK(lists.at("posts")[1].name == "Post Two");
+  CHECK(lists.at("posts")[1].data.at("title") == "World");
+
+  REQUIRE(lists.at("tags").size() == 1);
+  CHECK(lists.at("tags")[0].data.at("label") == "C++");
+}
+
+TEST_CASE("parseConfig omits empty lists") {
+  const std::expected<SiteConfig, std::string> site = parse(R"(
+title: Site
+pages:
+  - path: index.html
+    title: Home
+    elements:
+      - snippet: card
+        lists:
+          empty: []
+)");
+  REQUIRE(site.has_value());
+
+  const Element &element = site->pages[0].elements[0];
+  CHECK_FALSE(element.lists.has_value());
+}
+
+TEST_CASE("parseConfig rejects invalid lists") {
+  expectRejected("lists not a mapping", R"(title: x
+pages:
+  - path: i.html
+    title: t
+    elements:
+      - snippet: a
+        lists: notalist
+)");
+
+  expectRejected("list value not an array", R"(title: x
+pages:
+  - path: i.html
+    title: t
+    elements:
+      - snippet: a
+        lists:
+          posts: notalist
+)");
+}

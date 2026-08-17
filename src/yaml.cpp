@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fifrok
 #include "yaml.hpp"
+#include "site.hpp"
 #include <array>
 #include <charconv>
 #include <expected>
@@ -51,6 +52,50 @@ std::string scalarToString(const glz::generic &value) {
   return numberToString(value.get<double>());
 }
 
+///@brief Converts a YAML list entry into an Element
+///@param node YAML node expected to be a mapping
+///@param out ListEntry to fill in.
+///@param error Set to a description of the problem on failure
+///@return true on succes, false on failure
+bool convertListEntry(const glz::generic &node, ListEntry &out,
+                      std::string &error) {
+  if (!node.is_object()) {
+    error = "list entry must be a mapping";
+    return false;
+  }
+
+  const glz::generic::object_t &object = node.get<glz::generic::object_t>();
+
+  if (object.contains("name")) {
+    if (!object.at("name").is_string()) {
+      error = "list entry key 'name' must be a string";
+      return false;
+    }
+    out.name = object.at("name").get<std::string>();
+  } else {
+    out.name.clear();
+  }
+
+  if (object.contains("data")) {
+    if (!object.at("data").is_object()) {
+      error = "list entry key 'data' must be a mapping";
+      return false;
+    }
+
+    const glz::generic::object_t &dataObject =
+        object.at("data").get<glz::generic::object_t>();
+    for (const auto &pair : dataObject) {
+      if (!isScalar(pair.second)) {
+        error = "list entry 'data' values must be scalars";
+        return false;
+      }
+
+      out.data[pair.first] = scalarToString(pair.second);
+    }
+  }
+  return true;
+}
+
 /// @brief Converts a YAML element mapping into an Element.
 /// @param node YAML node expected to be a mapping.
 /// @param out Element to fill in.
@@ -93,6 +138,47 @@ bool convertElement(const glz::generic &node, Element &out,
       out.items = std::move(converted);
       continue;
     }
+
+    if (key == "lists") {
+      if (!value.is_object()) {
+        error =
+            "element key 'lists' must be a mapping of list names to entries";
+        return false;
+      }
+      const glz::generic::object_t &listObject =
+          value.get<glz::generic::object_t>();
+
+      std::map<std::string, std::vector<ListEntry>> converted;
+      for (const auto &listEntry : listObject) {
+        const std::string &listName = listEntry.first;
+        const glz::generic &listArray = listEntry.second;
+
+        if (!listArray.is_array()) {
+          error = "list '" + listName + "' must be an array of entries";
+          return false;
+        }
+
+        std::vector<ListEntry> entries;
+        for (const glz::generic &item :
+             listArray.get<glz::generic::array_t>()) {
+          ListEntry entry;
+          if (!convertListEntry(item, entry, error)) {
+            return false;
+          }
+          entries.push_back(std::move(entry));
+        }
+
+        if (!entries.empty()) {
+          converted[listName] = std::move(entries);
+        }
+      }
+
+      if (!converted.empty()) {
+        out.lists = std::move(converted);
+      }
+      continue;
+    }
+
     if (!isScalar(value)) {
       error = "element key '" + key +
               "' must be a scalar (string, number, boolean)";
@@ -224,7 +310,9 @@ bool convertSiteConfig(const glz::generic &node, SiteConfig &out,
     error = "config must be a mapping";
     return false;
   }
+
   const glz::generic::object_t &object = node.get<glz::generic::object_t>();
+
   for (const std::pair<std::string, glz::generic> &entry : object) {
     const std::string &key = entry.first;
     if (key != "title" && key != "url" && key != "nav" && key != "pages") {
@@ -232,6 +320,7 @@ bool convertSiteConfig(const glz::generic &node, SiteConfig &out,
       return false;
     }
   }
+
   if (!object.contains("title") || !object.at("title").is_string()) {
     error = "config requires string key 'title'";
     return false;
@@ -260,16 +349,19 @@ bool convertSiteConfig(const glz::generic &node, SiteConfig &out,
       out.nav.push_back(std::move(converted));
     }
   }
+
   if (!object.contains("pages") || !object.at("pages").is_array()) {
     error = "config requires list key 'pages'";
     return false;
   }
+
   const std::vector<glz::generic> &pages =
       object.at("pages").get<glz::generic::array_t>();
   if (pages.empty()) {
     error = "config 'pages' must not be empty";
     return false;
   }
+
   for (const glz::generic &page : pages) {
     Page converted;
     if (!convertPage(page, converted, error)) {
@@ -277,6 +369,7 @@ bool convertSiteConfig(const glz::generic &node, SiteConfig &out,
     }
     out.pages.push_back(std::move(converted));
   }
+
   return true;
 }
 
