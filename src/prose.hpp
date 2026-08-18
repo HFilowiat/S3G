@@ -19,6 +19,12 @@ enum class NodeKind {
   CodeBlock, // data = lang, text = code
   Blockquote,
   ThematicBreak,
+  Table,
+  TableHead,
+  TableBody,
+  TableRow,
+  TableHeader,
+  TableCell,
 
   // inline nodes
   Text,

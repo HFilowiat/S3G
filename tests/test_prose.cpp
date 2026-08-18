@@ -239,6 +239,27 @@ TEST_CASE("parseMarkdown thematic break") {
   CHECK(result->children[0].kind == prose::NodeKind::ThematicBreak);
 }
 
+TEST_CASE("parseMarkdown table") {
+  const auto result = prose::parseMarkdown("| A | B |\n|---|---|\n| 1 | 2 |");
+  REQUIRE(result.has_value());
+  REQUIRE(result->children.size() == 1);
+
+  const prose::Node &table = result->children[0];
+  CHECK(table.kind == prose::NodeKind::Table);
+  REQUIRE(table.children.size() == 2);
+
+  CHECK(table.children[0].kind == prose::NodeKind::TableHead);
+  CHECK(table.children[1].kind == prose::NodeKind::TableBody);
+
+  const prose::Node &thead = table.children[0];
+  REQUIRE(thead.children.size() == 1);
+  CHECK(thead.children[0].kind == prose::NodeKind::TableRow);
+
+  const prose::Node &tbody = table.children[1];
+  REQUIRE(tbody.children.size() == 1);
+  CHECK(tbody.children[0].kind == prose::NodeKind::TableRow);
+}
+
 TEST_CASE("parseMarkdown empty input") {
   const auto result = prose::parseMarkdown("");
   REQUIRE(result.has_value());
@@ -410,6 +431,27 @@ TEST_CASE("renderHtml unordered list") {
   li.children.push_back(std::move(text));
   list.children.push_back(std::move(li));
   CHECK(prose::renderHtml(list) == "<ul>\n<li>x</li>\n</ul>\n");
+}
+
+TEST_CASE("renderHtml table") {
+  prose::Node table;
+  table.kind = prose::NodeKind::Table;
+
+  prose::Node row;
+  row.kind = prose::NodeKind::TableRow;
+
+  prose::Node cell;
+  cell.kind = prose::NodeKind::TableCell;
+
+  prose::Node text;
+  text.kind = prose::NodeKind::Text;
+  text.text = "x";
+
+  cell.children.push_back(std::move(text));
+  row.children.push_back(std::move(cell));
+  table.children.push_back(std::move(row));
+  CHECK(prose::renderHtml(table) ==
+        "<table>\n<tr>\n<td>x</td>\n</tr>\n</table>\n");
 }
 
 // Format detection

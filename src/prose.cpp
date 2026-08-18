@@ -202,6 +202,43 @@ int enterBlock(MD_BLOCKTYPE type, void *detail, void *userdata) {
     state.push(std::move(node));
     break;
   }
+  case MD_BLOCK_TABLE: {
+    Node node;
+    node.kind = NodeKind::Table;
+    state.push(std::move(node));
+    break;
+  }
+  case MD_BLOCK_THEAD: {
+    Node node;
+    node.kind = NodeKind::TableHead;
+    state.push(std::move(node));
+    break;
+  }
+  case MD_BLOCK_TBODY: {
+    Node node;
+    node.kind = NodeKind::TableBody;
+    state.push(std::move(node));
+    break;
+  }
+  case MD_BLOCK_TR: {
+    Node node;
+    node.kind = NodeKind::TableRow;
+    state.push(std::move(node));
+    break;
+  }
+  case MD_BLOCK_TH: {
+    Node node;
+    node.kind = NodeKind::TableHeader;
+    state.push(std::move(node));
+    break;
+  }
+  case MD_BLOCK_TD: {
+    Node node;
+    node.kind = NodeKind::TableCell;
+    state.push(std::move(node));
+    break;
+  }
+
   default:
     break;
   }
@@ -320,7 +357,7 @@ std::expected<Node, std::string> parseMarkdown(std::string_view text) {
   state.stack.push_back(&state.root);
 
   MD_PARSER parser{};
-  parser.flags = MD_FLAG_STRIKETHROUGH;
+  parser.flags = MD_FLAG_STRIKETHROUGH | MD_FLAG_TABLES;
 
   parser.enter_block = enterBlock;
   parser.leave_block = leaveBlock;
@@ -411,6 +448,7 @@ void escapeHtmlAttr(const std::string &in, std::string &out) {
 
 void renderNode(const Node &node, std::string &out) {
   switch (node.kind) {
+    // block
   case NodeKind::Document:
     for (const Node &child : node.children) {
       renderNode(child, out);
@@ -471,6 +509,49 @@ void renderNode(const Node &node, std::string &out) {
     out += "<hr />\n";
     break;
 
+  case NodeKind::Table:
+    out += "<table>\n";
+    for (const Node &child : node.children)
+      renderNode(child, out);
+    out += "</table>\n";
+    break;
+
+  case NodeKind::TableHead:
+    out += "<thead>\n";
+    for (const Node &child : node.children)
+      renderNode(child, out);
+    out += "</thead>\n";
+    break;
+
+  case NodeKind::TableBody:
+    out += "<tbody>\n";
+    for (const Node &child : node.children)
+      renderNode(child, out);
+    out += "</tbody>\n";
+    break;
+
+  case NodeKind::TableRow:
+    out += "<tr>\n";
+    for (const Node &child : node.children)
+      renderNode(child, out);
+    out += "</tr>\n";
+    break;
+
+  case NodeKind::TableHeader:
+    out += "<th>";
+    for (const Node &child : node.children)
+      renderNode(child, out);
+    out += "</th>\n";
+    break;
+
+  case NodeKind::TableCell:
+    out += "<td>";
+    for (const Node &child : node.children)
+      renderNode(child, out);
+    out += "</td>\n";
+    break;
+
+    // inline
   case NodeKind::Text:
     escapeHtml(node.text, out);
     break;
