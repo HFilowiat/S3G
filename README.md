@@ -14,6 +14,8 @@ An experimental static site generator written in C++23 that acts like a small do
 
 **The core pipeline is implemented**: `--templates` and `--input` are validated, the templates directory is recursively scanned for `.html` snippets, the YAML site config is parsed, every page is rendered into `--output`, and `--static` contents are copied verbatim into `--output`. Pages are built by combining the snippets selected in the site configuration with their provided content.
 
+Prose content from external markdown or plain text files can be loaded into elements using the `from` field and rendered into the place of a `{{prose}}` template slot.
+
 ### Roadmap
 
 #### Core compiler
@@ -25,8 +27,8 @@ An experimental static site generator written in C++23 that acts like a small do
 - [x] Template engine with nested snippets and scope-chain value lookup
 - [x] `{{#when}}` conditionals
 - [x] `{{#each}}` loops over lists
-- [ ] `{{#from path}}` for loading prose from external sources
-  - [ ] Prose AST for parsing different prose formats into a common representation before rendering to HTML
+- [x] loading prose from external sources
+  - [x] Prose AST for parsing different prose formats into a common representation before rendering to HTML
 - [ ] Snippet schemas:
   - [ ] per-template field declarations
   - [ ] configuration validation against schemas
@@ -107,18 +109,9 @@ Every `.html` file inside `--templates` is a snippet; each snippet can be filled
 - `{{navbar}}` - reserved slot that renders the site navigation.
 - `{{siteTitle}}` and `{{title}}` - page-level values from the site title and page title.
 - `{{#when key}}…{{/when}}` - renders the body only when `key` has a non-empty value or a non-empty list.
-- `{{#each key}}…{{/each}}` - List data is defined under `.lists` in the config. Each entry's `data` values are accessible inside the loop body:
+- `{{#each key}}…{{/each}}` - List data is defined under `.lists` in the config. Each entry's `data` values are accessible inside the loop body.
+- `{{prose}}` - populated from an external file when the element has a `from` field. The file format is detected from extension (`.md`/`.markdown` and `.txt` supported for now). Supported markdown format is CommonMark. Content is parsed into an AST and rendered to HTML.
 
-```yaml
-snippet: featureList
-   lists:
-     features:
-       - data:
-           text: .html files as snippets
-       - data:
-           text: One YAML file configures the whole site
-
-```
 Blocks can nest. Unmatched/mismatched/unknown block tags are parse errors and abort the build. Values are looked up through the scope chain, so a nested element can reference a value set on a parent element/on the page.
 
 The shipped snippets use `{{#when}}` for optional fields, so an unset value doesn't leave an empty tag behind.
