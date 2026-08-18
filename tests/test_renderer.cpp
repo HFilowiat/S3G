@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (c) 2026 Fifrok
+// Copyright (C) 2026 Fifrok
 
 #include "TestDir.hpp"
 #include "renderer.hpp"
-#include "yaml.hpp"
 #include <doctest/doctest.h>
 #include <filesystem>
 #include <optional>
@@ -23,7 +22,7 @@ void writeDefaultSnippets(const TestDir &directory) {
 }
 
 ///@brief Template paths for the default snippet set
-///@param directory directory that contains the sinppets
+///@param directory directory that contains the snippets
 ///@return File paths for generateSite
 std::vector<std::filesystem::path>
 defaultSnippetPaths(const TestDir &directory) {
@@ -49,6 +48,15 @@ SiteConfig minimalSite() {
   return site;
 }
 
+///@brief An empty prose directory for tests that don't use prose
+///@param parent Parent directory to create the prose dir in
+///@return Path to the prose directory
+std::filesystem::path ensureProseDir(const TestDir &parent) {
+  std::filesystem::path proseDir = parent.file("prose");
+  std::filesystem::create_directories(proseDir);
+  return proseDir;
+}
+
 } // namespace
 
 TEST_CASE("generateSite renders a complete page") {
@@ -63,7 +71,8 @@ TEST_CASE("generateSite renders a complete page") {
   const std::vector<std::filesystem::path> templates =
       defaultSnippetPaths(templatesDirectory);
 
-  REQUIRE(generateSite(site, templates, outputDirectory.path()));
+  REQUIRE(generateSite(site, templates, outputDirectory.path(),
+                       ensureProseDir(outputDirectory)));
 
   const std::string output = readTextFile(outputDirectory.file("index.html"));
 
@@ -87,8 +96,16 @@ TEST_CASE("generateSite renders nested items") {
   Element &card = site.pages[0].elements[0];
   card.values["name"] = "List";
   card.items = std::vector<Element>{
-      Element{"bullet", {{"text", "First"}}, std::nullopt, std::nullopt},
-      Element{"bullet", {{"text", "Second"}}, std::nullopt, std::nullopt},
+      Element{"bullet",
+              {{"text", "First"}},
+              std::nullopt,
+              std::nullopt,
+              std::nullopt},
+      Element{"bullet",
+              {{"text", "Second"}},
+              std::nullopt,
+              std::nullopt,
+              std::nullopt},
   };
 
   TestDir outputDirectory;
@@ -98,7 +115,8 @@ TEST_CASE("generateSite renders nested items") {
 
   templates.push_back(templatesDirectory.file("bullet.html"));
 
-  REQUIRE(generateSite(site, templates, outputDirectory.path()));
+  REQUIRE(generateSite(site, templates, outputDirectory.path(),
+                       ensureProseDir(outputDirectory)));
 
   const std::string output = readTextFile(outputDirectory.file("index.html"));
 
@@ -109,7 +127,7 @@ TEST_CASE("generateSite renders nested items") {
 
 // NOTE: not sure if this behaviour is the right choice, leaving the
 // placeholders could be easier to debug for a user
-TEST_CASE("generateSite stripts unset placeholders") {
+TEST_CASE("generateSite strips unset placeholders") {
   TestDir templatesDirectory;
 
   writeDefaultSnippets(templatesDirectory);
@@ -120,7 +138,8 @@ TEST_CASE("generateSite stripts unset placeholders") {
   TestDir outputDirectory;
 
   REQUIRE(generateSite(minimalSite(), defaultSnippetPaths(templatesDirectory),
-                       outputDirectory.path()));
+                       outputDirectory.path(),
+                       ensureProseDir(outputDirectory)));
 
   std::string output = readTextFile(outputDirectory.file("index.html"));
 
@@ -139,7 +158,8 @@ TEST_CASE("generateSite fails on unknown snippet") {
   TestDir outputDirectory;
 
   CHECK_FALSE(generateSite(site, defaultSnippetPaths(templatesDirectory),
-                           outputDirectory.path()));
+                           outputDirectory.path(),
+                           ensureProseDir(outputDirectory)));
 }
 
 TEST_CASE("generateSite fails on empty page path") {
@@ -153,7 +173,8 @@ TEST_CASE("generateSite fails on empty page path") {
   TestDir outputDirectory;
 
   CHECK_FALSE(generateSite(site, defaultSnippetPaths(templatesDirectory),
-                           outputDirectory.path()));
+                           outputDirectory.path(),
+                           ensureProseDir(outputDirectory)));
 }
 
 TEST_CASE("generateSite fails on duplicate page paths") {
@@ -169,7 +190,8 @@ TEST_CASE("generateSite fails on duplicate page paths") {
   TestDir outputDirectory;
 
   CHECK_FALSE(generateSite(site, defaultSnippetPaths(templatesDirectory),
-                           outputDirectory.path()));
+                           outputDirectory.path(),
+                           ensureProseDir(outputDirectory)));
 }
 
 TEST_CASE("generateSite writes into nested output directories") {
@@ -183,7 +205,8 @@ TEST_CASE("generateSite writes into nested output directories") {
   TestDir outputDirectory;
 
   REQUIRE(generateSite(site, defaultSnippetPaths(templatesDirectory),
-                       outputDirectory.path()));
+                       outputDirectory.path(),
+                       ensureProseDir(outputDirectory)));
 
   const std::filesystem::path nested =
       outputDirectory.file("sub/dir/index.html");
@@ -210,8 +233,12 @@ TEST_CASE("generateSite output is deterministic") {
 
   TestDir outputDirectory;
 
-  REQUIRE(generateSite(site, templates, outputDirectory.file("first")));
-  REQUIRE(generateSite(site, templates, outputDirectory.file("second")));
+  const std::filesystem::path proseDir = ensureProseDir(outputDirectory);
+
+  REQUIRE(
+      generateSite(site, templates, outputDirectory.file("first"), proseDir));
+  REQUIRE(
+      generateSite(site, templates, outputDirectory.file("second"), proseDir));
 
   const std::string first =
       readTextFile(outputDirectory.file("first/index.html"));
@@ -249,11 +276,132 @@ TEST_CASE("generateSite renders each lists") {
       templatesDirectory.file("page.html"),
       templatesDirectory.file("list.html")};
 
-  REQUIRE(generateSite(site, templates, outputDirectory.path()));
+  REQUIRE(generateSite(site, templates, outputDirectory.path(),
+                       ensureProseDir(outputDirectory)));
 
   const std::string output = readTextFile(outputDirectory.file("index.html"));
 
   CHECK(output.find("<div>Hello</div>") != std::string::npos);
   CHECK(output.find("<div>World</div>") != std::string::npos);
   CHECK(output.find("{{") == std::string::npos);
+}
+
+TEST_CASE("generateSite renders prose from file") {
+  TestDir templatesDirectory;
+  writeTextFile(templatesDirectory.file("page.html"),
+                R"(<html><body>{{items}}</body></html>)");
+  writeTextFile(templatesDirectory.file("prose.html"),
+                R"({{prose}})");
+
+  TestDir proseDirectory;
+  writeTextFile(proseDirectory.file("intro.md"), "# Hello");
+
+  SiteConfig site;
+  site.title = "Site";
+
+  Page page;
+  page.path = "index.html";
+  page.title = "Home";
+
+  Element element;
+  element.snippet = "prose";
+  element.from = "intro.md";
+  page.elements.push_back(std::move(element));
+  site.pages.push_back(std::move(page));
+
+  TestDir outputDirectory;
+  const std::vector<std::filesystem::path> templates = {
+      templatesDirectory.file("page.html"),
+      templatesDirectory.file("prose.html")};
+
+  REQUIRE(generateSite(site, templates, outputDirectory.path(),
+                       proseDirectory.path()));
+
+  const std::string output = readTextFile(outputDirectory.file("index.html"));
+
+  CHECK(output.find("<h1>Hello</h1>") != std::string::npos);
+}
+
+TEST_CASE("generateSite fails on missing prose file") {
+  TestDir templatesDirectory;
+  writeTextFile(templatesDirectory.file("page.html"),
+                R"(<html><body>{{prose}}</body></html>)");
+
+  TestDir proseDirectory;
+
+  SiteConfig site;
+  site.title = "Site";
+
+  Page page;
+  page.path = "index.html";
+  page.title = "Home";
+
+  Element element;
+  element.snippet = "page";
+  element.from = "missing.md";
+  page.elements.push_back(std::move(element));
+  site.pages.push_back(std::move(page));
+
+  TestDir outputDirectory;
+  const std::vector<std::filesystem::path> templates = {
+      templatesDirectory.file("page.html")};
+
+  CHECK_FALSE(generateSite(site, templates, outputDirectory.path(),
+                           proseDirectory.path()));
+}
+
+TEST_CASE("generateSite fails when prose path escapes directory") {
+  TestDir templatesDirectory;
+  writeTextFile(templatesDirectory.file("page.html"),
+                R"(<html><body>{{prose}}</body></html>)");
+
+  SiteConfig site;
+  site.title = "Site";
+
+  Page page;
+  page.path = "index.html";
+  page.title = "Home";
+
+  Element element;
+  element.snippet = "page";
+  element.from = "../secret.md";
+  page.elements.push_back(std::move(element));
+  site.pages.push_back(std::move(page));
+
+  TestDir outputDirectory;
+  const std::vector<std::filesystem::path> templates = {
+      templatesDirectory.file("page.html")};
+
+  CHECK_FALSE(generateSite(site, templates, outputDirectory.path(),
+                           outputDirectory.path()));
+}
+
+TEST_CASE("generateSite strips unset prose placeholder") {
+  TestDir templatesDirectory;
+  writeTextFile(templatesDirectory.file("page.html"),
+                R"(<html><body>{{prose}}</body></html>)");
+
+  SiteConfig site;
+  site.title = "Site";
+
+  Page page;
+  page.path = "index.html";
+  page.title = "Home";
+
+  Element element;
+  element.snippet = "page";
+  page.elements.push_back(std::move(element));
+  site.pages.push_back(std::move(page));
+
+  TestDir outputDirectory;
+  const std::vector<std::filesystem::path> templates = {
+      templatesDirectory.file("page.html")};
+
+  REQUIRE(generateSite(site, templates, outputDirectory.path(),
+                       ensureProseDir(outputDirectory)));
+
+  const std::string output = readTextFile(outputDirectory.file("index.html"));
+
+  CHECK(output.find("{{") == std::string::npos);
+  CHECK(output.find("prose") == std::string::npos);
 }

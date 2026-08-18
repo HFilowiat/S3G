@@ -444,3 +444,93 @@ pages:
           posts: notalist
 )");
 }
+
+TEST_CASE("parseConfig parses element from field") {
+  const std::expected<SiteConfig, std::string> site = parse(R"(
+title: Site
+pages:
+  - path: index.html
+    title: Home
+    elements:
+      - snippet: prose
+        from: content/intro.md
+)");
+  REQUIRE(site.has_value());
+  const Element &element = site->pages[0].elements[0];
+  REQUIRE(element.from.has_value());
+
+  CHECK(*element.from == "content/intro.md");
+}
+
+TEST_CASE("parseConfig parses nested relative from path") {
+  const std::expected<SiteConfig, std::string> site = parse(R"(
+title: Site
+pages:
+  - path: index.html
+    title: Home
+    elements:
+      - snippet: prose
+        from: prose/about/reading.md
+)");
+  REQUIRE(site.has_value());
+
+  CHECK(*site->pages[0].elements[0].from == "prose/about/reading.md");
+}
+
+TEST_CASE("parseConfig rejects from not a string") {
+  expectRejected("from not a string", R"(title: x
+pages:
+  - path: i.html
+    title: t
+    elements:
+      - snippet: a
+        from: [1, 2]
+)");
+}
+
+TEST_CASE("parseConfig rejects from with absolute path") {
+  expectRejected("from absolute path", R"(title: x
+pages:
+  - path: i.html
+    title: t
+    elements:
+      - snippet: a
+        from: /etc/passwd
+)");
+}
+
+TEST_CASE("parseConfig rejects from with dotdot") {
+  expectRejected("from with ..", R"(title: x
+pages:
+  - path: i.html
+    title: t
+    elements:
+      - snippet: a
+        from: ../secret.md
+)");
+}
+
+TEST_CASE("parseConfig rejects from with dotdot inside") {
+  expectRejected("from with .. inside", R"(title: x
+pages:
+  - path: i.html
+    title: t
+    elements:
+      - snippet: a
+        from: sub/../../x.md
+)");
+}
+
+TEST_CASE("parseConfig omits from when absent") {
+  const std::expected<SiteConfig, std::string> site = parse(R"(
+title: Site
+pages:
+  - path: index.html
+    title: Home
+    elements:
+      - snippet: card
+)");
+  REQUIRE(site.has_value());
+
+  CHECK_FALSE(site->pages[0].elements[0].from.has_value());
+}
