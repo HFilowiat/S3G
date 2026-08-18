@@ -41,8 +41,6 @@ std::expected<CliOptions, int> parseArgs(int argc, char *argv[]) {
       ->default_val("./prose")
       ->type_name("PATH");
 
-  app.add_flag("-I,--init", options.init, "Generate default examples");
-
   try {
     app.parse(argc, argv);
   } catch (const CLI::ParseError &e) {

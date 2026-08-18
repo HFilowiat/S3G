@@ -44,7 +44,6 @@ TEST_CASE("CLI defaults") {
   CHECK(options.input == std::filesystem::path{"./config.yaml"});
   CHECK(options.output == std::filesystem::path{"./"});
   CHECK(options.staticDir == std::filesystem::path{"./static"});
-  CHECK_FALSE(options.init);
 };
 
 TEST_CASE("CLI overrides - short form") {
@@ -65,11 +64,6 @@ TEST_CASE("CLI overrides - long form") {
   CHECK(options.output == std::filesystem::path{"out"});
   CHECK(options.staticDir == std::filesystem::path{"assets"});
 };
-
-TEST_CASE("CLI init flag") {
-  const CliOptions options = parseOk({"-I"});
-  CHECK(options.init);
-}
 
 TEST_CASE("CLI --help exits cleanly") {
   const std::expected<CliOptions, int> result = parse({"--help"});

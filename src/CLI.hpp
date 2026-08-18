@@ -12,7 +12,6 @@ struct CliOptions {
   std::filesystem::path output;
   std::filesystem::path staticDir{"./static"};
   std::filesystem::path proseDir{"./prose"};
-  bool init = false;
 };
 
 std::expected<CliOptions, int> parseArgs(int argc, char *argv[]);
