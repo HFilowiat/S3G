@@ -1,8 +1,8 @@
 # S3G | Simple Static Site Generator
 
-An experimental static site generator written in C++23 that acts like a small document compiler, using YAML to define structure and reusable HTML snippets as building blocks.
+A small static site generator written in C++23, using YAML to define structure and reusable HTML snippets as building blocks.
 
-> While technically usable, this project is still in an early stage of development and isn't recommended for serious use. The core pipeline works, but the configuration and template language are still changing and several major planned features aren't implemented
+> This project is in early development. The core workflow is stable-ish, but the config format and template syntax may still change.
 
 ## How this works
 
@@ -47,8 +47,10 @@ Prose content from external markdown or plain text files can be loaded into elem
 - [x] Test suite using doctest
 - [ ] Ship a set of simple templates with releases, including some CSS
 - [x] CMake Release preset
-- [ ] Compiler-like, rust inspired, diagnostics: source file and line/column locations, highlighted source spans and contextual help for parser and validation errors
-- [ ] a `sg3 --serve` live preview that; watches `config.yaml`, templates, prose, and `static/` for changes; runs the build when something changes; serves the generated project over HTTP
+- [ ] Compiler-like diagnostics:
+  - [ ] source file and line/column locations
+  - [ ] highlighted source spans
+  - [ ] contextual help for parser and validation errors
 - [ ] a `--check` validation, compile without writing the output
 
 ## Requirements
@@ -84,7 +86,15 @@ Place `.html` snippets in `./templates`, write a `config.yaml`, and run:
 
 Files in `--static` (default `./static`) are copied verbatim into `--output`, e.g. `static/style.css` becomes `site/style.css`.
 
+If you use the `{{prose}}` template slot, pass `--prose` to set the prose directory (defaults to `./prose`):
+
+```bash
+./build/debug/s3g --templates ./templates --input config.yaml --output ./site --prose ./prose
+```
+
 Run `./build/debug/s3g --help` for the full option list.
+
+The `site/` directory in this repository is built from the project's own docs — a working example of S3G generating a documentation site.
 
 ## YAML reuse
 
