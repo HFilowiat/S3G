@@ -45,7 +45,6 @@ Prose content from external markdown or plain text files can be loaded into elem
 
 - [x] Coherent CLI: `--templates` for the snippet directory, `--input` for the YAML site config, `--output` for the destination, plus `--help` and `--version`
 - [x] Test suite using doctest
-- [ ] `--init`: generate default example snippets, static assets, and `config.yaml` 
 - [ ] Ship a set of simple templates with releases, including some CSS
 - [x] CMake Release preset
 - [ ] Compiler-like, rust inspired, diagnostics: source file and line/column locations, highlighted source spans and contextual help for parser and validation errors
@@ -124,4 +123,4 @@ A value that itself contains `{{` is inserted literally and left untouched, it's
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).

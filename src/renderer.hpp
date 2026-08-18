@@ -12,4 +12,4 @@ std::expected<void, std::string>
 generateSite(const SiteConfig &site,
              const std::vector<std::filesystem::path> &htmlTemplates,
              const std::filesystem::path &outputDirectory,
-             const std::filesystem::path &proseDirecotry);
+             const std::filesystem::path &proseDirectory);

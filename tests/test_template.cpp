@@ -65,7 +65,7 @@ tpl::Frame frameWith(std::string name) {
 
 } // namespace
 
-TEST_CASE("parseTemplate comiples text and value nodes") {
+TEST_CASE("parseTemplate compiles text and value nodes") {
   const std::expected<std::vector<tpl::Node>, std::string> parsed =
       tpl::parseTemplate("a{{b}}c");
 

@@ -168,7 +168,7 @@ generateSite(const SiteConfig &site,
   std::error_code ec;
   std::filesystem::create_directories(outputDirectory, ec);
   if (ec) {
-    return std::unexpected("can't create output direcotry " +
+    return std::unexpected("can't create output directory " +
                            outputDirectory.string() + ": " + ec.message());
   }
 
@@ -224,8 +224,8 @@ generateSite(const SiteConfig &site,
         pageNodes->second, pageFrame, snippets, &navbarFrame, rendered);
 
     if (!renderResult) {
-      return std::unexpected("Failed to render page" + page.path + ": " +
-                             renderResult.error());
+      return std::unexpected("Failed to render page '" + page.path +
+                             "': " + renderResult.error());
     }
 
     if (!writeFile(outputDirectory / page.path, rendered, error)) {

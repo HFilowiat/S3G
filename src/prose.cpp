@@ -50,7 +50,7 @@ bool isBlankLine(const std::string &line) {
                      [](unsigned char c) { return std::isspace(c); });
 }
 
-void inlineFromLIne(const std::string &line, Node &parent) {
+void inlineFromLine(const std::string &line, Node &parent) {
   constexpr std::string_view twoSpaces = "  ";
   size_t position = 0;
   while (position < line.size()) {
@@ -105,7 +105,7 @@ std::expected<Node, std::string> parsePlainText(std::string_view text) {
       br.kind = NodeKind::LineBreak;
       currentParagraph.children.push_back(std::move(br));
     }
-    inlineFromLIne(line, currentParagraph);
+    inlineFromLine(line, currentParagraph);
     inParagraph = true;
   }
 
