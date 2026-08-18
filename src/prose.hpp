@@ -3,10 +3,10 @@
 
 #pragma once
 
+#include <deque>
 #include <expected>
 #include <filesystem>
 #include <string_view>
-#include <vector>
 
 namespace prose {
 enum class NodeKind {
@@ -26,7 +26,7 @@ enum class NodeKind {
   Italic,
   Strikethrough,
   InlineCode,
-  Link,  // data = url, text == link text
+  Link,  // data = url, text = link text
   Image, // data = url, text = alt text
   LineBreak,
 };
@@ -35,7 +35,7 @@ struct Node {
   NodeKind kind;
   std::string text;
   std::string data;
-  std::vector<Node> children;
+  std::deque<Node> children;
 };
 
 enum class Format {

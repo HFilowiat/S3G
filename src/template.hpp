@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fifrok
 #pragma once
 
+#include <deque>
 #include <expected>
 #include <map>
 #include <string>
@@ -14,7 +15,7 @@ struct Frame {
   std::string snippet;
   std::map<std::string, std::string> values;
   std::map<std::string, std::vector<Frame>> lists;
-  std::vector<Frame> children;
+  std::deque<Frame> children;
 };
 
 struct Node {
@@ -28,7 +29,8 @@ struct Node {
 /// @brief Compiles a template string into a node tree, validating block tags.
 /// @param text Template contents.
 /// @return The parsed nodes, or a description of the parse error.
-std::expected<std::vector<Node>, std::string> parseTemplate(std::string_view text);
+std::expected<std::vector<Node>, std::string>
+parseTemplate(std::string_view text);
 
 /// @brief Renders a node tree against a frame and its nested snippets.
 /// @param nodes Parsed nodes to render.
