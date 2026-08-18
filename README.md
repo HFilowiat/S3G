@@ -124,7 +124,4 @@ A value that itself contains `{{` is inserted literally and left untouched, it's
 
 ## License
 
-Dual licensing:
-
-- `src/` - AGPL-3.0-or-later, see [LICENSE](LICENSE).
-- `templates/` and `static/` - MIT, see [templates/LICENSE](templates/LICENSE) and [static/LICENSE](static/LICENSE).
+MIT — see [LICENSE](LICENSE).

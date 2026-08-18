@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (C) 2026 Fifrok
+
 #pragma once
 
 #include <expected>

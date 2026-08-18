@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (C) 2026 Fifrok
+
 #include "prose.hpp"
 
 #include <algorithm>
