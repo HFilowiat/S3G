@@ -36,6 +36,11 @@ std::expected<CliOptions, int> parseArgs(int argc, char *argv[]) {
       ->default_val("./static")
       ->type_name("PATH");
 
+  app.add_option("--prose", options.proseDir,
+                 "Directory containing prose content files (markdown, text)")
+      ->default_val("./prose")
+      ->type_name("PATH");
+
   app.add_flag("-I,--init", options.init, "Generate default examples");
 
   try {

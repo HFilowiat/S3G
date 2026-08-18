@@ -21,6 +21,18 @@ fetchcontent_declare(
 set(glaze_DEVELOPER_MODE OFF)
 fetchcontent_makeavailable(glaze)
 
+# Markdown parser
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(BUILD_MD2HTML_EXECUTABLE OFF CACHE BOOL "" FORCE)
+
+fetchcontent_declare(
+  md4c
+  GIT_REPOSITORY https://github.com/mity/md4c.git
+  GIT_TAG release-0.5.3
+  GIT_SHALLOW TRUE
+)
+fetchcontent_makeavailable(md4c)
+
 # CLI argument parsing
 set(CLI11_BUILD_TESTS OFF)
 set(CLI11_BUILD_EXAMPLES OFF)
@@ -54,7 +66,7 @@ add_library(s3g_core STATIC ${S3G_CORE_SOURCES})
 target_include_directories(s3g_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_options(s3g_core PUBLIC -Wall -Wextra -Wpedantic -Wconversion)
 target_compile_definitions(s3g_core PRIVATE S3G_VERSION="${PROJECT_VERSION}")
-target_link_libraries(s3g_core PRIVATE glaze::glaze CLI11::CLI11)
+target_link_libraries(s3g_core PRIVATE glaze::glaze CLI11::CLI11 md4c)
 
 add_executable(s3g src/main.cpp)
 

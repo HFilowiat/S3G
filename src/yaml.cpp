@@ -7,6 +7,7 @@
 #include <expected>
 #include <filesystem>
 #include <glaze/core/reflect.hpp>
+#include <glaze/forward.hpp>
 #include <glaze/glaze.hpp> // for glz::generic
 #include <glaze/json/generic_fwd.hpp>
 #include <glaze/yaml.hpp>
@@ -176,6 +177,29 @@ bool convertElement(const glz::generic &node, Element &out,
       if (!converted.empty()) {
         out.lists = std::move(converted);
       }
+      continue;
+    }
+
+    if (key == "from") {
+      if (!value.is_string()) {
+        error = "element key 'from' must be a string";
+        return false;
+      }
+
+      std::string fromPath = value.get<std::string>();
+      const std::filesystem::path pathCheck{fromPath};
+      if (pathCheck.is_absolute()) {
+        error = "element 'from' path must be relative";
+        return false;
+      }
+
+      for (const std::filesystem::path &component : pathCheck) {
+        if (component == "..") {
+          error = "element 'from' path must not contain '..'";
+          return false;
+        }
+      }
+      out.from = std::move(fromPath);
       continue;
     }
 

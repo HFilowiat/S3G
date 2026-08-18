@@ -11,6 +11,7 @@ struct CliOptions {
   std::filesystem::path input{"./config.yaml"};
   std::filesystem::path output;
   std::filesystem::path staticDir{"./static"};
+  std::filesystem::path proseDir{"./prose"};
   bool init = false;
 };
 

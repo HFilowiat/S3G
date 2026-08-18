@@ -1,0 +1,59 @@
+#pragma once
+
+#include <expected>
+#include <filesystem>
+#include <string_view>
+#include <vector>
+
+namespace prose {
+enum class NodeKind {
+  // Block nodes
+  Document,
+  Heading, // data = level ("1" - "6")
+  Paragraph,
+  List, // data = "ol" || "ul"
+  ListItem,
+  CodeBlock, // data = lang, text = code
+  Blockquote,
+  ThematicBreak,
+
+  // inline nodes
+  Text,
+  Bold,
+  Italic,
+  Strikethrough,
+  InlineCode,
+  Link,  // data = url, text == link text
+  Image, // data = url, text = alt text
+  LineBreak,
+};
+
+struct Node {
+  NodeKind kind;
+  std::string text;
+  std::string data;
+  std::vector<Node> children;
+};
+
+enum class Format {
+  Markdown,
+  PlainText,
+  Unknown,
+};
+
+/// @brief Parse a markdown string into prose AST (via md4c)
+std::expected<Node, std::string> parseMarkdown(std::string_view text);
+
+/// @brief Parse plain text into prose AST (hand rolled)
+std::expected<Node, std::string> parsePlainText(std::string_view text);
+
+/// @brief Auto detect format from extension, read file, parse
+std::expected<Node, std::string> parseFile(const std::filesystem::path &path);
+
+/// @brief Render prose AST into HTML
+std::string renderHtml(const Node &root);
+
+/// @brief Detect format from file extension
+Format detectFormat(const std::filesystem::path &path);
+
+} // namespace prose

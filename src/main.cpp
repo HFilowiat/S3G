@@ -59,7 +59,7 @@ int main(int argc, char *argv[]) {
   std::println("Parsed {} pages", site->pages.size());
 
   const std::expected<void, std::string> generated =
-      generateSite(*site, *htmlTemplates, options.output);
+      generateSite(*site, *htmlTemplates, options.output, options.proseDir);
   if (!generated) {
     std::println(stderr, "Failed to generate site: {}", generated.error());
     return EXIT_FAILURE;

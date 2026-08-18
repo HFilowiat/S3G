@@ -22,6 +22,7 @@ struct Element {
   std::map<std::string, std::string> values;
   std::optional<std::vector<Element>> items;
   std::optional<std::map<std::string, std::vector<ListEntry>>> lists;
+  std::optional<std::string> from;
 };
 
 struct Page {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fifrok
 #include "renderer.hpp"
+#include "prose.hpp"
 #include "site.hpp"
 #include "template.hpp"
 #include <expected>
@@ -55,16 +56,24 @@ bool loadSnippets(const std::vector<std::filesystem::path> &htmlTemplates,
 ///@brief Builds a template frame for an element, including nested items
 ///@param element Element to convert
 ///@param out Frame to fill in
-void buildElementFrame(const Element &element, tpl::Frame &out) {
+std::expected<void, std::string>
+buildElementFrame(const Element &element, tpl::Frame &out,
+                  const std::filesystem::path &proseDirectory) {
   out.snippet = element.snippet;
   out.values = element.values;
+
   if (element.items) {
     for (const Element &child : *element.items) {
       tpl::Frame childFrame;
-      buildElementFrame(child, childFrame);
+      std::expected<void, std::string> result =
+          buildElementFrame(child, childFrame, proseDirectory);
+      if (!result) {
+        return result;
+      }
       out.children.push_back(std::move(childFrame));
     }
   }
+
   if (element.lists) {
     for (const auto &[listName, entries] : *element.lists) {
       for (const ListEntry &entry : entries) {
@@ -77,6 +86,30 @@ void buildElementFrame(const Element &element, tpl::Frame &out) {
       }
     }
   }
+
+  if (element.from) {
+    const std::filesystem::path prosePath = proseDirectory / *element.from;
+    const std::filesystem::path prosePathCanonical =
+        std::filesystem::weakly_canonical(prosePath);
+    const std::filesystem::path proseDirectoryCanonical =
+        std::filesystem::weakly_canonical(proseDirectory);
+
+    if (prosePathCanonical.string().find(proseDirectoryCanonical.string()) !=
+        0) {
+      return std::unexpected("prose path '" + *element.from +
+                             "' escapes --prose directory");
+    }
+
+    const std::expected<prose::Node, std::string> parsed =
+        prose::parseFile(prosePath);
+    if (!parsed) {
+      return std::unexpected("failed to parse '" + *element.from +
+                             "': " + parsed.error());
+    }
+    out.values["prose"] = prose::renderHtml(*parsed);
+  }
+
+  return {};
 }
 
 ///@brief Writes a rendered page to file system, creating parent directories
@@ -123,7 +156,8 @@ bool writeFile(const std::filesystem::path &path, const std::string &content,
 std::expected<void, std::string>
 generateSite(const SiteConfig &site,
              const std::vector<std::filesystem::path> &htmlTemplates,
-             const std::filesystem::path &outputDirectory) {
+             const std::filesystem::path &outputDirectory,
+             const std::filesystem::path &proseDirectory) {
   std::map<std::string, std::vector<tpl::Node>> snippets;
   std::string error;
 
@@ -167,7 +201,15 @@ generateSite(const SiteConfig &site,
     pageFrame.values["title"] = page.title;
     for (const Element &element : page.elements) {
       tpl::Frame elementFrame;
-      buildElementFrame(element, elementFrame);
+
+      auto buildResult =
+          buildElementFrame(element, elementFrame, proseDirectory);
+
+      if (!buildResult) {
+        return std::unexpected("failed to build element frame: " +
+                               buildResult.error());
+      }
+
       pageFrame.children.push_back(std::move(elementFrame));
     }
 
