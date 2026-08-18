@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- SPDX-License-Identifier: MIT -->
+  <!-- Copyright (C) 2026 Fifrok -->
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>S3G - Templates</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="background">
+  <ul class="main">
+    <li class="main">
+  <a class="accent" href="index.html">Home</a>
+</li>
+<li class="main">
+  <a class="accent" href="getting-started.html">Getting Started</a>
+</li>
+<li class="main">
+  <a class="accent" href="templates.html">Templates</a>
+</li>
+<li class="main">
+  <a class="accent" href="config-reference.html">Config</a>
+</li>
+<li class="main">
+  <a class="accent" href="live-server.html">Live Server</a>
+</li>
+<li class="main">
+  <a class="accent" href="integrations.html">Integrations</a>
+</li>
+
+  </ul>
+</nav>
+
+  <main>
+    <h1 class="main">Templates</h1>
+<section class="background prose">
+  <h2>How snippets work</h2>
+<p>Every <code>.html</code> file inside the <code>--templates</code> directory is a snippet. The filename (without extension) becomes the snippet name. For example, <code>hero.html</code> defines a snippet called <code>hero</code>.</p>
+<p>Subdirectories are scanned recursively, but snippet names must be unique; <code>foo/card.html</code> and <code>bar/card.html</code> both define a snipped called <code>card</code> and will collide. The scanner stops at a depth of 5 subdirectories, to stop early when a wrong path is passed (e.g. just ~ or /).</p>
+<h2>Variable substitution</h2>
+<p>Use <code>{{name}}</code> to insert a value from the config. Values are substituted verbatim with no HTML escaping. If a value is not set, it collapses to empty text.</p>
+<pre><code class="language-html">&lt;h1&gt;{{title}}&lt;/h1&gt;
+&lt;p&gt;{{description}}&lt;/p&gt;
+</code></pre>
+<h2>Conditionals</h2>
+<p><code>{{#when key}}…{{/when}}</code> renders its body only when <code>key</code> has a non-empty value or a non-empty list. This avoids leaving empty tags for optional fields.</p>
+<pre><code class="language-html">{{#when author}}
+&lt;p&gt;Written by {{author}}&lt;/p&gt;
+{{/when}}
+</code></pre>
+<h2>Loops</h2>
+<p><code>{{#each key}}…{{/each}}</code> iterates over a list defined under <code>.lists</code> in the config. Each entry&#39;s <code>data</code> values are accessible inside the loop body. Entries also support an optional <code>name</code> field that becomes available as <code>{{name}}</code> inside the loop body.</p>
+<pre><code class="language-html">&lt;ul&gt;
+  {{#each features}}&lt;li&gt;{{text}}&lt;/li&gt;{{/each}}
+&lt;/ul&gt;
+</code></pre>
+<p>In the config:</p>
+<pre><code class="language-yaml">- snippet: featureList
+  lists:
+    features:
+      - data:
+          text: First feature
+      - data:
+          text: Second feature
+</code></pre>
+<h2>Child elements</h2>
+<p><code>{{items}}</code> renders the child elements of the current entry. This is how you build composable layouts — a page element can contain nested elements that fill in <code>{{items}}</code> slots.</p>
+<pre><code class="language-yaml">- snippet: section
+  title: Features
+  items:
+    - snippet: card
+      title: Fast
+      description: Written in C++23.
+    - snippet: card
+      title: Simple
+      description: One YAML file.
+</code></pre>
+<h2>Navigation</h2>
+<p><code>{{navbar}}</code> renders the site&#39;s navigation links from the <code>nav</code> section of the config. Each link uses the <code>link</code> snippet.</p>
+<h2>Page-level values</h2>
+<ul>
+<li><code>{{siteTitle}}</code> is the site title from the top-level <code>title</code> field</li>
+<li><code>{{title}}</code> is the current page&#39;s title</li>
+</ul>
+<p>These are available in every page&#39;s <code>page</code> snippet.</p>
+<h2>Prose loading</h2>
+<p><code>{{prose}}</code> is populated from an external file when the element has a <code>from</code> field. The file format is detected from the extension:</p>
+<ul>
+<li><code>.md</code> / <code>.markdown</code>, CommonMark markdown</li>
+<li><code>.txt</code>, plain text (blank lines split paragraphs, double-space for line breaks)</li>
+</ul>
+<pre><code class="language-yaml">- snippet: proseContent
+  from: my-article.md
+</code></pre>
+<p>Content is parsed into an AST and rendered to HTML. The rendered HTML is inserted verbatim in <code>{{prose}}</code>.</p>
+<h2>Scope chain</h2>
+<p>Values are looked up through the scope chain. A nested element can reference a value set on a parent element or on the page itself. This means you don&#39;t need to repeat values; a child inherits from its parent.</p>
+<h2>Escaping</h2>
+<p>Values are inserted verbatim. If your YAML contains <code>&lt;</code>, <code>&gt;</code>, or <code>&amp;</code>, you are responsible for escaping them. A value that itself contains <code>{{</code> is inserted literally and not parsed as a placeholder.</p>
+
+</section>
+
+  </main>
+</body>
+</html>

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- SPDX-License-Identifier: MIT -->
+  <!-- Copyright (C) 2026 Fifrok -->
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>S3G - Getting Started</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="background">
+  <ul class="main">
+    <li class="main">
+  <a class="accent" href="index.html">Home</a>
+</li>
+<li class="main">
+  <a class="accent" href="getting-started.html">Getting Started</a>
+</li>
+<li class="main">
+  <a class="accent" href="templates.html">Templates</a>
+</li>
+<li class="main">
+  <a class="accent" href="config-reference.html">Config</a>
+</li>
+<li class="main">
+  <a class="accent" href="live-server.html">Live Server</a>
+</li>
+<li class="main">
+  <a class="accent" href="integrations.html">Integrations</a>
+</li>
+
+  </ul>
+</nav>
+
+  <main>
+    <h1 class="main">Getting Started</h1>
+<section class="background prose">
+  <h2>Requirements</h2>
+<ul>
+<li>CMake 3.25 or newer</li>
+<li>A C++23 compiler (Clang 18+ or GCC 13+)</li>
+<li>Ninja</li>
+</ul>
+<h2>Build from source</h2>
+<p>Clone the repository and build with CMake presets:</p>
+<pre><code class="language-bash">git clone https://codeberg.org/Fifrok/s3g.git
+cd s3g
+cmake --preset release
+cmake --build --preset release
+</code></pre>
+<p>The binary will be at <code>build/release/s3g</code>.</p>
+<h2>Create your first site</h2>
+<p>Create a directory structure like this:</p>
+<pre><code>my-site/
+├── config.yaml
+├── templates/
+│   ├── page.html
+│   └── hero.html
+</code></pre>
+<p>A minimal <code>config.yaml</code>:</p>
+<pre><code class="language-yaml">title: My Site
+
+nav:
+  - text: Home
+    href: index.html
+
+pages:
+  - path: index.html
+    title: Home
+    elements:
+      - snippet: hero
+        title: Hello World
+</code></pre>
+<p>Two snippets are needed. <code>templates/page.html</code> is the outer wrapper and a every page is rendered inside it:</p>
+<pre><code class="language-html">&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;en&quot;&gt;
+&lt;head&gt;
+  &lt;meta charset=&quot;UTF-8&quot;&gt;
+  &lt;title&gt;{{siteTitle}} - {{title}}&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  {{navbar}}
+  &lt;main&gt;
+    {{items}}
+  &lt;/main&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+</code></pre>
+<p><code>templates/hero.html</code> is the content snippet selected in the config:</p>
+<pre><code class="language-html">&lt;section&gt;
+  &lt;h1&gt;{{title}}&lt;/h1&gt;
+&lt;/section&gt;
+</code></pre>
+<h2>Required snippets</h2>
+<p>Some snippet names are reserved by the renderer:</p>
+<ul>
+<li><strong><code>page</code></strong> is required. The outer wrapper for every page. Must contain <code>{{items}}</code> and <code>{{navbar}}</code>.</li>
+<li><strong><code>navbar</code></strong> is required if <code>nav</code> has entries. Renders the navigation bar. Must contain <code>{{items}}</code>.</li>
+<li><strong><code>link</code></strong> is required if <code>nav</code> has entries. Renders each navigation link with <code>{{text}}</code> and <code>{{href}}</code>.</li>
+</ul>
+<h2>Build the site</h2>
+<pre><code class="language-bash">s3g --templates ./templates --input config.yaml --output ./site
+</code></pre>
+<p>Open <code>site/index.html</code> in your browser.</p>
+<p>To include CSS, images, or other static files, place them in <code>./static</code> (the default). They are copied verbatim into the output directory.</p>
+
+</section>
+
+  </main>
+</body>
+</html>
