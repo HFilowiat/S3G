@@ -1,4 +1,7 @@
 title: S3G
+url: https://example.com
+jsonLd: true
+openGraph: true
 
 nav:
   - text: Home
@@ -11,12 +14,11 @@ nav:
     href: config-reference.html
   - text: Live Server
     href: live-server.html
-  - text: Integrations
-    href: integrations.html
-
 pages:
   - path: index.html
     title: Welcome
+    date: 2026-08-19
+    description: S3G - a small static site generator written in C++23.
     elements:
       - snippet: hero
         title: S3G
@@ -51,14 +53,28 @@ pages:
 
   - path: getting-started.html
     title: Getting Started
+    date: 2026-08-19
+    description: Build from source, create your first site, and learn the CLI.
     elements:
       - snippet: heading
         text: Getting Started
+      - snippet: featureList
+        title: Requirements
+        lists:
+          features:
+            - data:
+                text: CMake 3.25 or newer
+            - data:
+                text: A C++23 compiler (Clang 18+ or GCC 13+)
+            - data:
+                text: Ninja
       - snippet: proseContent
         from: getting-started.md
 
   - path: templates.html
     title: Templates
+    date: 2026-08-19
+    description: How snippets work, variable substitution, conditionals, loops, and the template language.
     elements:
       - snippet: heading
         text: Templates
@@ -67,6 +83,8 @@ pages:
 
   - path: config-reference.html
     title: Config Reference
+    date: 2026-08-19
+    description: YAML site config structure, fields, navigation, elements, and lists.
     elements:
       - snippet: heading
         text: Config Reference
@@ -75,16 +93,11 @@ pages:
 
   - path: live-server.html
     title: Live Server
+    date: 2026-08-19
+    description: Setting up a local live-reloading development server.
     elements:
       - snippet: heading
         text: Live Server
       - snippet: proseContent
         from: live-server.md
 
-  - path: integrations.html
-    title: Integrations
-    elements:
-      - snippet: heading
-        text: Integrations
-      - snippet: proseContent
-        from: integrations.md
