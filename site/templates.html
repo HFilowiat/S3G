@@ -6,6 +6,20 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>S3G - Templates</title>
+  <script type="application/ld+json">
+{
+  "@type": "WebPage",
+  "name": "Templates",
+  "description": "How snippets work, variable substitution, conditionals, loops, and the template language.",
+  "url": "https://example.com/templates.html",
+  "dateModified": "2026-08-19"
+}
+</script>
+
+  <meta property="og:title" content="Templates">
+<meta property="og:description" content="How snippets work, variable substitution, conditionals, loops, and the template language.">
+<meta property="og:type" content="website">
+
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -26,9 +40,6 @@
 <li class="main">
   <a class="accent" href="live-server.html">Live Server</a>
 </li>
-<li class="main">
-  <a class="accent" href="integrations.html">Integrations</a>
-</li>
 
   </ul>
 </nav>
@@ -37,21 +48,21 @@
     <h1 class="main">Templates</h1>
 <section class="background prose">
   <h2>How snippets work</h2>
-<p>Every <code>.html</code> file inside the <code>--templates</code> directory is a snippet. The filename (without extension) becomes the snippet name. For example, <code>hero.html</code> defines a snippet called <code>hero</code>.</p>
-<p>Subdirectories are scanned recursively, but snippet names must be unique; <code>foo/card.html</code> and <code>bar/card.html</code> both define a snipped called <code>card</code> and will collide. The scanner stops at a depth of 5 subdirectories, to stop early when a wrong path is passed (e.g. just ~ or /).</p>
+<p>Every <code>.html</code> file in your templates directory is a snippet. The filename (minus the extension) is the snippet name; so <code>hero.html</code> becomes <code>hero</code>.</p>
+<p>Subdirectories work fine, but snippet names must be unique; <code>foo/card.html</code> and <code>bar/card.html</code> both become <code>card</code>, so watch out for name collisions. The scanner goes 5 levels deep (mostly to avoid accidentally scanning your whole home directory if you pass the wrong path).</p>
 <h2>Variable substitution</h2>
-<p>Use <code>{{name}}</code> to insert a value from the config. Values are substituted verbatim with no HTML escaping. If a value is not set, it collapses to empty text.</p>
+<p>Wrap a name in <code>{{braces}}</code> and it will pull the value from the config. No HTML escaping happens (see the escaping section below). Missing values become empty text.</p>
 <pre><code class="language-html">&lt;h1&gt;{{title}}&lt;/h1&gt;
 &lt;p&gt;{{description}}&lt;/p&gt;
 </code></pre>
 <h2>Conditionals</h2>
-<p><code>{{#when key}}…{{/when}}</code> renders its body only when <code>key</code> has a non-empty value or a non-empty list. This avoids leaving empty tags for optional fields.</p>
+<p><code>{{#when}}</code> is what I choose for optional fields, it only renders its contents when the value is non-empty. You can use it to avoid empty tags in your output, e.g:</p>
 <pre><code class="language-html">{{#when author}}
 &lt;p&gt;Written by {{author}}&lt;/p&gt;
 {{/when}}
 </code></pre>
 <h2>Loops</h2>
-<p><code>{{#each key}}…{{/each}}</code> iterates over a list defined under <code>.lists</code> in the config. Each entry&#39;s <code>data</code> values are accessible inside the loop body. Entries also support an optional <code>name</code> field that becomes available as <code>{{name}}</code> inside the loop body.</p>
+<p><code>{{#each key}}…{{/each}}</code> iterates over a list defined under <code>.lists</code> in the config. Each entry&#39;s <code>data</code> map provides the variables for the loop. There&#39;s also an optional <code>name</code> field.</p>
 <pre><code class="language-html">&lt;ul&gt;
   {{#each features}}&lt;li&gt;{{text}}&lt;/li&gt;{{/each}}
 &lt;/ul&gt;
@@ -66,7 +77,7 @@
           text: Second feature
 </code></pre>
 <h2>Child elements</h2>
-<p><code>{{items}}</code> renders the child elements of the current entry. This is how you build composable layouts — a page element can contain nested elements that fill in <code>{{items}}</code> slots.</p>
+<p><code>{{items}}</code> is where child elements go. This is how you are meant to compose layouts, a page element can contain nested elements that fill in the <code>{{items}}</code> slot.</p>
 <pre><code class="language-yaml">- snippet: section
   title: Features
   items:
@@ -94,11 +105,26 @@
 <pre><code class="language-yaml">- snippet: proseContent
   from: my-article.md
 </code></pre>
-<p>Content is parsed into an AST and rendered to HTML. The rendered HTML is inserted verbatim in <code>{{prose}}</code>.</p>
+<p>The content gets parsed into an AST (abstract syntax tree) and rendered to HTML, which then gets pasted into <code>{{prose}}</code>.</p>
 <h2>Scope chain</h2>
-<p>Values are looked up through the scope chain. A nested element can reference a value set on a parent element or on the page itself. This means you don&#39;t need to repeat values; a child inherits from its parent.</p>
+<p>When S3g renders a template, it builds a scope chain (a stack of frames where each frame holds the values, lists, and children from one element.) The innermost frame (that is the current element) is on top.</p>
+<p>When you use <code>{{someValue}}</code>, it&#39;s looked up starting from the current element and going up the stack until it finds it. This means a child element inherits all values from its ancestors.</p>
+<h3>Example</h3>
+<pre><code class="language-yaml">pages:
+  - path: index.html
+    title: Home
+    author: Alice
+    elements:
+      - snippet: section
+        title: Features
+        items:
+          - snippet: card
+            title: Fast
+</code></pre>
+<p>When rendering <code>{{title}}</code> in the <code>card</code> snippet the scope chain would behave as common sense dictates and never reach for the value of <code>title</code> in the <code>section</code> card, or the <code>Page</code> card. But the <code>card</code> in this example doesn&#39;t have <code>author</code>, so it falls all the way up to the <code>Page</code> <code>author</code>; &quot;Alice&quot;.</p>
+<p>You can override any parent value by defining it on a child element. The child&#39;s value has prority because it&#39;s checked first. This could be useful when using <code>{{#each}}</code> loops.</p>
 <h2>Escaping</h2>
-<p>Values are inserted verbatim. If your YAML contains <code>&lt;</code>, <code>&gt;</code>, or <code>&amp;</code>, you are responsible for escaping them. A value that itself contains <code>{{</code> is inserted literally and not parsed as a placeholder.</p>
+<p>Values are inserted verbatim; if your YAML contains <code>&lt;</code>, <code>&gt;</code>, or <code>&amp;</code>, you are responsible for escaping them. This behaviour was intended, but since then I have actually thought about it, and HTML escaping will be added at some point. A value that itself contains <code>{{</code> is inserted literally and not parsed as a placeholder.</p>
 
 </section>
 

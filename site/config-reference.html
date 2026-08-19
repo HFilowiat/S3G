@@ -6,6 +6,20 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>S3G - Config Reference</title>
+  <script type="application/ld+json">
+{
+  "@type": "WebPage",
+  "name": "Config Reference",
+  "description": "YAML site config structure, fields, navigation, elements, and lists.",
+  "url": "https://example.com/config-reference.html",
+  "dateModified": "2026-08-19"
+}
+</script>
+
+  <meta property="og:title" content="Config Reference">
+<meta property="og:description" content="YAML site config structure, fields, navigation, elements, and lists.">
+<meta property="og:type" content="website">
+
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -26,9 +40,6 @@
 <li class="main">
   <a class="accent" href="live-server.html">Live Server</a>
 </li>
-<li class="main">
-  <a class="accent" href="integrations.html">Integrations</a>
-</li>
 
   </ul>
 </nav>
@@ -36,7 +47,7 @@
   <main>
     <h1 class="main">Config Reference</h1>
 <section class="background prose">
-  <p>The site config is a single YAML file that describes the entire site. All paths are relative to the working directory.</p>
+  <p>Everything about your site lives in a single YAML file. One thing to keep in mind: all paths are relative to wherever you run s3g from.</p>
 <h2>Site metadata</h2>
 <pre><code class="language-yaml">title: My Site
 url: https://example.com
@@ -58,10 +69,36 @@ url: https://example.com
 <tr>
 <td><code>url</code></td>
 <td>No</td>
-<td>Reserved for future use (RSS, sitemap, canonical URLs).</td>
+<td>Site base URL. Needed for JSON-LD structured data when <code>jsonLd</code> is enabled. If you&#39;re going to use JSON-LD you should set this; otherwise the structured data won&#39;t have a proper URL.</td>
 </tr>
 </tbody>
 </table>
+<h2>Structured data</h2>
+<pre><code class="language-yaml">jsonLd: true
+openGraph: true
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>jsonLd</code></td>
+<td><code>false</code></td>
+<td>Inject a <code>&lt;script type=&quot;application/ld+json&quot;&gt;</code> block into each page. Uses <code>date</code>, <code>description</code>, and <code>url</code> when present. <code>page.html</code> must contain a <code>{{jsonLd}}</code> placeholder when this field is set to <code>true</code>.</td>
+</tr>
+<tr>
+<td><code>openGraph</code></td>
+<td><code>false</code></td>
+<td>Inject <code>&lt;meta property=&quot;og:...&quot;&gt;</code> tags into each page. Uses <code>title</code> and <code>description</code>. <code>page.html</code> must contain an <code>{{openGraph}}</code> placeholder when this field is set to <code>true</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>I&#39;d recommend enabling both if you care about SEO. They won&#39;t hurt anything if you don&#39;t need them, but they will help search engines understand your pages.</p>
 <h2>Navigation</h2>
 <pre><code class="language-yaml">nav:
   - text: Home
@@ -93,9 +130,9 @@ url: https://example.com
 </table>
 <p>Navigation is rendered by the <code>{{navbar}}</code> slot in <code>page.html</code>.</p>
 <h2>Required snippets</h2>
-<p>Some snippet names are reserved by the renderer:</p>
+<p>A few names are reserved and have special meaning:</p>
 <ul>
-<li><strong><code>page</code></strong> is required. The outer wrapper for every page. Must contain <code>{{items}}</code> and <code>{{navbar}}</code>.</li>
+<li><strong><code>page</code></strong> is required. It acts as the outer wrapper for every page. Must contain <code>{{items}}</code> and <code>{{navbar}}</code>.</li>
 <li><strong><code>navbar</code></strong> is required if <code>nav</code> has entries. Renders the navigation bar. Must contain <code>{{items}}</code>.</li>
 <li><code>link</code> is required if <code>nav</code> has entries. Renders each navigation link with <code>{{text}}</code> and <code>{{href}}</code>.</li>
 </ul>
@@ -107,7 +144,7 @@ url: https://example.com
       - snippet: hero
         title: Welcome
 </code></pre>
-<p>Each page has:</p>
+<p>Pages have a few fields you need to know about:</p>
 <table>
 <thead>
 <tr>
@@ -120,7 +157,7 @@ url: https://example.com
 <tr>
 <td><code>path</code></td>
 <td>Yes</td>
-<td>Output filename (e.g. <code>about.html</code>). Must be unique across pages.</td>
+<td>Output filename (e.g. <code>about.html</code>). Must be unique across pages and end in <code>.html</code> or <code>.htm</code>.</td>
 </tr>
 <tr>
 <td><code>title</code></td>
@@ -130,12 +167,12 @@ url: https://example.com
 <tr>
 <td><code>date</code></td>
 <td>No</td>
-<td>ISO date string. Available as <code>{{date}}</code>.</td>
+<td>ISO date string. Used in JSON-LD structured data and available as <code>{{date}}</code> in templates.</td>
 </tr>
 <tr>
 <td><code>description</code></td>
 <td>No</td>
-<td>Page description. Available as <code>{{description}}</code>.</td>
+<td>Page description. Used in JSON-LD and OpenGraph meta tags, available as <code>{{description}}</code> in templates.</td>
 </tr>
 <tr>
 <td><code>elements</code></td>
@@ -182,9 +219,9 @@ url: https://example.com
 </tr>
 </tbody>
 </table>
-<p>Any scalar key on an element that isn&#39;t <code>snippet</code>, <code>items</code>, <code>lists</code>, or <code>from</code> is treated as a template value and accessible as <code>{{key}}</code> in the snippet.</p>
+<p>Any key you throw on an element (other than the reserved ones) becomes a template variable. So if you write <code>title: Fast</code>, you get <code>{{title}}</code> inside your snippet.</p>
 <h2>Lists</h2>
-<p>Lists are used with <code>{{#each}}</code> loops. Define them under <code>lists</code> on an element:</p>
+<p>Lists are used with <code>{{#each}}</code> loops. You can define them under <code>lists</code> on an element:</p>
 <pre><code class="language-yaml">- snippet: featureList
   lists:
     features:
@@ -193,7 +230,7 @@ url: https://example.com
       - data:
           text: Second feature
 </code></pre>
-<p>Each entry has a <code>data</code> map whose keys become <code>{{key}}</code> values inside the loop body. Entries also support an optional <code>name</code> field that becomes available as <code>{{name}}</code> inside the loop body.</p>
+<p>Each entry has a <code>data</code> map, its keys become <code>{{key}}</code> values inside the loop. You can also add an optional <code>name</code> field if you need it.</p>
 <h2>YAML reuse</h2>
 <p>The config is real YAML, so anchors and aliases work:</p>
 <pre><code class="language-yaml">- snippet: hero
@@ -201,7 +238,9 @@ url: https://example.com
 - snippet: footer
   text: *tagline
 </code></pre>
-<p>See the <a href="https://stephenberry.github.io/glaze/yaml/">glaze YAML documentation</a> for parser limitations.</p>
+<p>Good for repeated values, but not much else. See the <a href="https://stephenberry.github.io/glaze/yaml/">glaze YAML documentation</a> for parser limitations; it&#39;s not full YAML 1.2</p>
+<h2>Doctor warnings</h2>
+<p>If you run <code>--doctor</code>, it&#39;ll warn you if you enabled <code>jsonLd</code> or <code>openGraph</code> but forgot to add the corresponding placeholders in <code>page.html</code>.</p>
 
 </section>
 

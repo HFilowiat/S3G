@@ -6,6 +6,20 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>S3G - Getting Started</title>
+  <script type="application/ld+json">
+{
+  "@type": "WebPage",
+  "name": "Getting Started",
+  "description": "Build from source, create your first site, and learn the CLI.",
+  "url": "https://example.com/getting-started.html",
+  "dateModified": "2026-08-19"
+}
+</script>
+
+  <meta property="og:title" content="Getting Started">
+<meta property="og:description" content="Build from source, create your first site, and learn the CLI.">
+<meta property="og:type" content="website">
+
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -26,24 +40,22 @@
 <li class="main">
   <a class="accent" href="live-server.html">Live Server</a>
 </li>
-<li class="main">
-  <a class="accent" href="integrations.html">Integrations</a>
-</li>
 
   </ul>
 </nav>
 
   <main>
     <h1 class="main">Getting Started</h1>
+<section class="background">
+  <h2 class="main">Requirements</h2>
+  <ul class="main">
+    <li class="main">CMake 3.25 or newer</li><li class="main">A C++23 compiler (Clang 18+ or GCC 13+)</li><li class="main">Ninja</li>
+  </ul>
+  
+</section>
 <section class="background prose">
-  <h2>Requirements</h2>
-<ul>
-<li>CMake 3.25 or newer</li>
-<li>A C++23 compiler (Clang 18+ or GCC 13+)</li>
-<li>Ninja</li>
-</ul>
-<h2>Build from source</h2>
-<p>Clone the repository and build with CMake presets:</p>
+  <h2>Build from source</h2>
+<p>The only way to get S3G is building it yourself. You&#39;ll need CMake and a C++23 compiler.</p>
 <pre><code class="language-bash">git clone https://codeberg.org/Fifrok/s3g.git
 cd s3g
 cmake --preset release
@@ -51,15 +63,17 @@ cmake --build --preset release
 </code></pre>
 <p>The binary will be at <code>build/release/s3g</code>.</p>
 <h2>Create your first site</h2>
-<p>Create a directory structure like this:</p>
+<p>You need a directory structure like this:</p>
 <pre><code>my-site/
 ├── config.yaml
 ├── templates/
 │   ├── page.html
 │   └── hero.html
 </code></pre>
-<p>A minimal <code>config.yaml</code>:</p>
+<p>Here&#39;s a minimal <code>config.yaml</code> to get you going:</p>
 <pre><code class="language-yaml">title: My Site
+jsonLd: true
+openGraph: true
 
 nav:
   - text: Home
@@ -72,12 +86,14 @@ pages:
       - snippet: hero
         title: Hello World
 </code></pre>
-<p>Two snippets are needed. <code>templates/page.html</code> is the outer wrapper and a every page is rendered inside it:</p>
+<p>You&#39;ll need two snippets to start. <code>templates/page.html</code> is the outer wrapper, every page gets rendered inside it:</p>
 <pre><code class="language-html">&lt;!DOCTYPE html&gt;
 &lt;html lang=&quot;en&quot;&gt;
 &lt;head&gt;
   &lt;meta charset=&quot;UTF-8&quot;&gt;
   &lt;title&gt;{{siteTitle}} - {{title}}&lt;/title&gt;
+  {{jsonLd}}
+  {{openGraph}}
 &lt;/head&gt;
 &lt;body&gt;
   {{navbar}}
@@ -87,15 +103,15 @@ pages:
 &lt;/body&gt;
 &lt;/html&gt;
 </code></pre>
-<p><code>templates/hero.html</code> is the content snippet selected in the config:</p>
+<p>This is how the <code>hero</code> snippet referenced in the config might look:</p>
 <pre><code class="language-html">&lt;section&gt;
   &lt;h1&gt;{{title}}&lt;/h1&gt;
 &lt;/section&gt;
 </code></pre>
 <h2>Required snippets</h2>
-<p>Some snippet names are reserved by the renderer:</p>
+<p>A few names are reserved and have special meaning:</p>
 <ul>
-<li><strong><code>page</code></strong> is required. The outer wrapper for every page. Must contain <code>{{items}}</code> and <code>{{navbar}}</code>.</li>
+<li><strong><code>page</code></strong> is required. The outer wrapper for every page. Must contain <code>{{items}}</code>, and should contain <code>{{navbar}}</code>. If you forget these, things will break in confusing ways.</li>
 <li><strong><code>navbar</code></strong> is required if <code>nav</code> has entries. Renders the navigation bar. Must contain <code>{{items}}</code>.</li>
 <li><strong><code>link</code></strong> is required if <code>nav</code> has entries. Renders each navigation link with <code>{{text}}</code> and <code>{{href}}</code>.</li>
 </ul>
@@ -103,7 +119,64 @@ pages:
 <pre><code class="language-bash">s3g --templates ./templates --input config.yaml --output ./site
 </code></pre>
 <p>Open <code>site/index.html</code> in your browser.</p>
-<p>To include CSS, images, or other static files, place them in <code>./static</code> (the default). They are copied verbatim into the output directory.</p>
+<p>Any CSS, images, or other static files go in <code>./static</code> by default, they get copied as-is into the output. You don&#39;t need to worry about them unless you want custom assets, or to make your own theme (you should, I&#39;m not a designer).</p>
+<h2>CLI options</h2>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--templates</code>, <code>-t</code></td>
+<td><code>./templates</code></td>
+<td>Directory containing <code>.html</code> snippet files.</td>
+</tr>
+<tr>
+<td><code>--input</code>, <code>-i</code></td>
+<td><code>./config.yaml</code></td>
+<td>Path to the YAML site config.</td>
+</tr>
+<tr>
+<td><code>--output</code>, <code>-o</code></td>
+<td><code>./site</code></td>
+<td>Output directory for rendered pages.</td>
+</tr>
+<tr>
+<td><code>--static</code>, <code>-s</code></td>
+<td><code>./static</code></td>
+<td>Directory copied verbatim into output.</td>
+</tr>
+<tr>
+<td><code>--prose</code></td>
+<td><code>./prose</code></td>
+<td>Directory containing prose content files (<code>.md</code>, <code>.txt</code>).</td>
+</tr>
+<tr>
+<td><code>--check</code></td>
+<td>off</td>
+<td>Validate the site (templates, config, links, metadata) without writing output. I&#39;d recommend running this before deploying.</td>
+</tr>
+<tr>
+<td><code>--doctor</code></td>
+<td>off</td>
+<td>Full site audit: renders pages to a temp directory and checks accessibility. Goes further than <code>--check</code>.</td>
+</tr>
+<tr>
+<td><code>--quiet</code></td>
+<td>off</td>
+<td>Suppress progress output (errors and warnings still print to stderr). Made for using s3g in a script.</td>
+</tr>
+<tr>
+<td><code>--version</code></td>
+<td>-</td>
+<td>Print version and exit.</td>
+</tr>
+</tbody>
+</table>
 
 </section>
 
