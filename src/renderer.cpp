@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (C) 2026 Fifrok
 #include "renderer.hpp"
+#include "escape.hpp"
 #include "prose.hpp"
-#include "site.hpp"
 #include "template.hpp"
 #include <expected>
 #include <filesystem>

@@ -57,13 +57,13 @@ fetchcontent_declare(
   GIT_SHALLOW TRUE
 )
 
-file(GLOB S3G_CORE_SOURCES CONFIGURE_DEPENDS src/*.cpp)
+file(GLOB S3G_CORE_SOURCES CONFIGURE_DEPENDS src/*.cpp src/prose/*.cpp)
 list(FILTER S3G_CORE_SOURCES EXCLUDE REGEX ".*main\\.cpp$")
 list(SORT S3G_CORE_SOURCES)
 
 add_library(s3g_core STATIC ${S3G_CORE_SOURCES})
 
-target_include_directories(s3g_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_include_directories(s3g_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/src/prose)
 target_compile_options(s3g_core PUBLIC -Wall -Wextra -Wpedantic -Wconversion)
 target_compile_definitions(s3g_core PRIVATE S3G_VERSION="${PROJECT_VERSION}")
 target_link_libraries(s3g_core PRIVATE glaze::glaze CLI11::CLI11 md4c)
