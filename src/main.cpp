@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (C) 2026 Fifrok
 #include "CLI.hpp"
+#include "linkChecker.hpp"
 #include "renderer.hpp"
 #include "scanner.hpp"
 #include "static.hpp"
@@ -64,6 +65,20 @@ int main(int argc, char *argv[]) {
     std::println(stderr, "Failed to generate site: {}", generated.error());
     return EXIT_FAILURE;
   }
+
+  const std::vector<LinkCheckResult> brokenLinks = checkInternalLinks(*site);
+  if (!brokenLinks.empty()) {
+    for (const LinkCheckResult &link : brokenLinks) {
+      std::println(stderr, "Broken link in {}: {}", link.sourcePage,
+                   link.linkTarget);
+    }
+    if (options.check) {
+      return EXIT_FAILURE;
+    }
+    std::println(stderr, "WARNING: {} broken link(s) found",
+                 brokenLinks.size());
+  }
+
   if (options.check) {
     std::println("Validation passed");
     return EXIT_SUCCESS;
