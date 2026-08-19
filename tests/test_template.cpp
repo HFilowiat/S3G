@@ -14,13 +14,13 @@ namespace {
 ///@brief Compiles a set of named templates into a snippet map
 ///@param texts Snippet name to source text
 ///@return The compiled snippets, or a description of the parse error
-std::expected<std::map<std::string, std::vector<tpl::Node>>, std::string>
+std::expected<std::map<std::string, std::vector<tpl::Node>>, tpl::ParseError>
 compile(std::map<std::string, std::string> texts) {
   std::map<std::string, std::vector<tpl::Node>> snippets;
 
   for (const std::pair<const std::string, std::string> &entry : texts) {
 
-    const std::expected<std::vector<tpl::Node>, std::string> parsed =
+    const std::expected<std::vector<tpl::Node>, tpl::ParseError> parsed =
         tpl::parseTemplate(entry.second);
 
     if (!parsed) {
@@ -40,10 +40,10 @@ compile(std::map<std::string, std::string> texts) {
 std::expected<std::string, std::string>
 renderText(const std::string &text, const tpl::Frame &frame,
            const std::map<std::string, std::vector<tpl::Node>> &snippets) {
-  const std::expected<std::vector<tpl::Node>, std::string> parsed =
+  const std::expected<std::vector<tpl::Node>, tpl::ParseError> parsed =
       tpl::parseTemplate(text);
   if (!parsed) {
-    return std::unexpected(parsed.error());
+    return std::unexpected(parsed.error().message);
   }
   std::string out;
   const std::expected<void, std::string> result =
@@ -66,7 +66,7 @@ tpl::Frame frameWith(std::string name) {
 } // namespace
 
 TEST_CASE("parseTemplate compiles text and value nodes") {
-  const std::expected<std::vector<tpl::Node>, std::string> parsed =
+  const std::expected<std::vector<tpl::Node>, tpl::ParseError> parsed =
       tpl::parseTemplate("a{{b}}c");
 
   REQUIRE(parsed.has_value());
@@ -83,7 +83,7 @@ TEST_CASE("parseTemplate compiles text and value nodes") {
 }
 
 TEST_CASE("parseTemplate trims whitespace inside braces") {
-  const std::expected<std::vector<tpl::Node>, std::string> parsed =
+  const std::expected<std::vector<tpl::Node>, tpl::ParseError> parsed =
       tpl::parseTemplate("{{ title }}");
 
   REQUIRE(parsed.has_value());
@@ -94,7 +94,7 @@ TEST_CASE("parseTemplate trims whitespace inside braces") {
 }
 
 TEST_CASE("parseTemplate compiles slot nodes") {
-  const std::expected<std::vector<tpl::Node>, std::string> parsed =
+  const std::expected<std::vector<tpl::Node>, tpl::ParseError> parsed =
       tpl::parseTemplate("{{items}}{{navbar}}");
 
   REQUIRE(parsed.has_value());
@@ -226,7 +226,7 @@ TEST_CASE("each and when nest") {
 }
 TEST_CASE("items slot renders child frames with their own snippets") {
   const std::expected<std::map<std::string, std::vector<tpl::Node>>,
-                      std::string>
+                      tpl::ParseError>
       snippets = compile({{"outer", "A{{items}}B"}, {"inner", "[{{text}}]"}});
 
   REQUIRE(snippets.has_value());
@@ -249,7 +249,7 @@ TEST_CASE("items slot renders child frames with their own snippets") {
 
 TEST_CASE("navbar slot renders the navbar frame") {
   const std::expected<std::map<std::string, std::vector<tpl::Node>>,
-                      std::string>
+                      tpl::ParseError>
       snippets = compile({{"page", "{{navbar}}|{{items}}"},
                           {"navbar", "N{{items}}"},
                           {"link", "<a>{{text}}</a>"}});
@@ -267,7 +267,7 @@ TEST_CASE("navbar slot renders the navbar frame") {
   tpl::Frame page;
   page.snippet = "page";
 
-  const std::expected<std::vector<tpl::Node>, std::string> parsed =
+  const std::expected<std::vector<tpl::Node>, tpl::ParseError> parsed =
       tpl::parseTemplate("{{navbar}}|{{items}}");
 
   REQUIRE(parsed.has_value());
@@ -284,7 +284,7 @@ TEST_CASE("navbar slot renders the navbar frame") {
 
 TEST_CASE("value lookup walks up the scope chain") {
   const std::expected<std::map<std::string, std::vector<tpl::Node>>,
-                      std::string>
+                      tpl::ParseError>
       snippets = compile(
           {{"outer", "{{site}}|{{items}}"}, {"inner", "{{site}}|{{name}}"}});
 

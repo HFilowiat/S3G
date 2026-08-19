@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fifrok
 #pragma once
 
+#include <cstddef>
 #include <deque>
 #include <expected>
 #include <map>
@@ -26,10 +27,21 @@ struct Node {
   std::vector<Node> children;
 };
 
+struct ParseError {
+  std::string message;
+  size_t byteOffset = 0;
+};
+
+/// @brief Converts a byte offset to line and columnd
+/// @param text Source text
+/// @param offset Byte offset into text
+/// @return {line, column}
+std::pair<size_t, size_t> offsetToLineCol(std::string_view text, size_t offset);
+
 /// @brief Compiles a template string into a node tree, validating block tags.
 /// @param text Template contents.
 /// @return The parsed nodes, or a description of the parse error.
-std::expected<std::vector<Node>, std::string>
+std::expected<std::vector<Node>, tpl::ParseError>
 parseTemplate(std::string_view text);
 
 /// @brief Renders a node tree against a frame and its nested snippets.

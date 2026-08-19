@@ -29,11 +29,11 @@ std::string_view trim(std::string_view text) {
 /// @param position Current scan position, advanced past parsed input.
 /// @param expectedEnd Closing tag to stop at ("when"/"each"), empty at top.
 /// @param out Nodes appended here.
-/// @param error Set to a description of the problem on failure.
-/// @return false on parse error.
-bool parseNodes(std::string_view text, size_t &position,
-                std::string_view expectedEnd, std::vector<Node> &out,
-                std::string &error) {
+/// @return void on success, or a parse error with byte offset.
+std::expected<void, tpl::ParseError> parseNodes(std::string_view text,
+                                                size_t &position,
+                                                std::string_view expectedEnd,
+                                                std::vector<Node> &out) {
   while (position < text.size()) {
     const size_t open = text.find("{{", position);
 
@@ -84,23 +84,24 @@ bool parseNodes(std::string_view text, size_t &position,
     }
 
     if (token == "#when") {
-      error = "{{#when}} requires a key";
-      return false;
+      return std::unexpected(ParseError{"{{#when}} requires a key", open});
     }
 
     if (token.starts_with("#when ")) {
       const std::string_view name = trim(token.substr(6));
 
       if (name.empty()) {
-        error = "{{#when}} requires a key";
-        return false;
+        return std::unexpected(ParseError{"{{#when}} requires a key", open});
       }
 
       Node node;
       node.kind = Node::Kind::When;
       node.name = std::string{name};
-      if (!parseNodes(text, position, "when", node.children, error)) {
-        return false;
+
+      std::expected<void, ParseError> childResult =
+          parseNodes(text, position, "when", node.children);
+      if (!childResult) {
+        return childResult;
       }
 
       out.push_back(std::move(node));
@@ -108,23 +109,24 @@ bool parseNodes(std::string_view text, size_t &position,
     }
 
     if (token == "#each") {
-      error = "{{#each}} requires a key";
-      return false;
+      return std::unexpected(ParseError{"{{#each}} requires a key", open});
     }
 
     if (token.starts_with("#each ")) {
       const std::string_view name = trim(token.substr(6));
 
       if (name.empty()) {
-        error = "{{#each}} requires a key";
-        return false;
+        return std::unexpected(ParseError{"{{#each}} requires a key", open});
       }
 
       Node node;
       node.kind = Node::Kind::Each;
       node.name = std::string{name};
-      if (!parseNodes(text, position, "each", node.children, error)) {
-        return false;
+
+      std::expected<void, ParseError> childResult =
+          parseNodes(text, position, "each", node.children);
+      if (!childResult) {
+        return childResult;
       }
 
       out.push_back(std::move(node));
@@ -135,21 +137,21 @@ bool parseNodes(std::string_view text, size_t &position,
       const std::string_view closing = token.substr(1);
 
       if (closing == expectedEnd) {
-        return true;
+        return {};
       }
 
-      error = "mismatched closing tag '{{" + std::string{token} + "}}'";
-      return false;
+      return std::unexpected(ParseError{
+          "mismatched closing tag '{{" + std::string{token} + "}}'", open});
     }
 
     if (token.starts_with("/")) {
-      error = "unknown closing tag '{{" + std::string{token} + "}}'";
-      return false;
+      return std::unexpected(ParseError{
+          "unknown closing tag '{{" + std::string{token} + "}}'", open});
     }
 
     if (token.starts_with("#")) {
-      error = "unknown block tag '{{" + std::string{token} + "}}'";
-      return false;
+      return std::unexpected(ParseError{
+          "unknown block tag '{{" + std::string{token} + "}}'", open});
     }
 
     Node node;
@@ -159,11 +161,11 @@ bool parseNodes(std::string_view text, size_t &position,
   }
 
   if (!expectedEnd.empty()) {
-    error = "unclosed block '{{#" + std::string{expectedEnd} + "}}'";
-    return false;
+    return std::unexpected(ParseError{
+        "unclosed block '{{#" + std::string{expectedEnd} + "}}'", text.size()});
   }
 
-  return true;
+  return {};
 }
 
 /// @brief Scope chain for value and list lookup.
@@ -337,15 +339,32 @@ renderNodes(const std::vector<Node> &nodes, const Scope &scope,
 
 } // namespace
 
-std::expected<std::vector<Node>, std::string>
+std::pair<size_t, size_t> offsetToLineCol(std::string_view text,
+                                          size_t offset) {
+  size_t line = 1;
+  size_t col = 1;
+
+  for (size_t i = 0; i < offset && i < text.size(); ++i) {
+    if (text[i] == '\n') {
+      ++line;
+      col = 1;
+    } else {
+      ++col;
+    }
+  }
+  return {line, col};
+}
+
+std::expected<std::vector<Node>, tpl::ParseError>
 parseTemplate(std::string_view text) {
   std::vector<Node> nodes;
 
   size_t position = 0;
-  std::string error;
 
-  if (!parseNodes(text, position, std::string_view{}, nodes, error)) {
-    return std::unexpected(error);
+  std::expected<void, ParseError> result =
+      parseNodes(text, position, std::string_view{}, nodes);
+  if (!result) {
+    return std::unexpected(result.error());
   }
 
   return nodes;
