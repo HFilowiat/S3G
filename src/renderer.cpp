@@ -167,11 +167,13 @@ generateSite(const SiteConfig &site,
     return std::unexpected("failed to load snippets: " + error);
   }
 
-  std::error_code ec;
-  std::filesystem::create_directories(outputDirectory, ec);
-  if (ec) {
-    return std::unexpected("can't create output directory " +
-                           outputDirectory.string() + ": " + ec.message());
+  if (writeOutput) {
+    std::error_code ec;
+    std::filesystem::create_directories(outputDirectory, ec);
+    if (ec) {
+      return std::unexpected("can't create output directory " +
+                             outputDirectory.string() + ": " + ec.message());
+    }
   }
 
   std::set<std::string> seenPaths;
