@@ -29,7 +29,7 @@ bool loadSnippets(const std::vector<std::filesystem::path> &htmlTemplates,
     const std::string name = file.stem().string();
 
     if (snippets.contains(name)) {
-      error = "duplicate snippet name '" + name + "'";
+      error = "duplicate snippet name '" + name + "' in " + file.string();
       return false;
     }
 
@@ -40,11 +40,16 @@ bool loadSnippets(const std::vector<std::filesystem::path> &htmlTemplates,
     }
 
     const std::string contents(std::istreambuf_iterator<char>(stream), {});
-    const std::expected<std::vector<tpl::Node>, std::string> parsed =
+    const std::expected<std::vector<tpl::Node>, tpl::ParseError> parsed =
         tpl::parseTemplate(contents);
 
     if (!parsed) {
-      error = "failed to parse template '" + name + "': " + parsed.error();
+      const auto [line, col] =
+          tpl::offsetToLineCol(contents, parsed.error().byteOffset);
+
+      error = name + ":" + std::to_string(line) + ":" + std::to_string(col) +
+              ": " + parsed.error().message;
+
       return false;
     }
 
@@ -184,6 +189,11 @@ generateSite(const SiteConfig &site,
     if (seenPaths.contains(page.path)) {
       return std::unexpected("duplicate page path '" + page.path + "'");
     }
+    const std::string ext = std::filesystem::path(page.path).extension().string();
+    if (ext != ".html" && ext != ".htm") {
+      return std::unexpected("page path '" + page.path +
+                             "' does not have an .html extension");
+    }
     seenPaths.insert(page.path);
   }
 
@@ -203,6 +213,12 @@ generateSite(const SiteConfig &site,
     pageFrame.snippet = "page";
     pageFrame.values["siteTitle"] = site.title;
     pageFrame.values["title"] = page.title;
+    if (site.jsonLd) {
+      pageFrame.values["jsonLd"] = generateJsonLd(page, site);
+    }
+    if (site.openGraph) {
+      pageFrame.values["openGraph"] = generateOpenGraph(page);
+    }
     for (const Element &element : page.elements) {
       tpl::Frame elementFrame;
 
@@ -240,4 +256,42 @@ generateSite(const SiteConfig &site,
   }
 
   return {};
+}
+
+/// @brief Generates a JSON-LD WebPage structured data snippet for a page.
+/// @param page Page to generate structured data for.
+/// @param site Site config containing the canonical URL base.
+/// @return A JSON-LD string.
+std::string generateJsonLd(const Page &page, const SiteConfig &site) {
+  std::string json = "<script type=\"application/ld+json\">\n";
+  json += "{\n";
+  json += "  \"@type\": \"WebPage\",\n";
+  json += "  \"name\": \"" + jsonEscape(page.title) + "\"";
+  if (!page.description.empty()) {
+    json += ",\n  \"description\": \"" + jsonEscape(page.description) + "\"";
+  }
+  if (!site.url.empty()) {
+    json += ",\n  \"url\": \"" + jsonEscape(site.url + "/" + page.path) + "\"";
+  }
+  if (!page.date.empty()) {
+    json += ",\n  \"dateModified\": \"" + jsonEscape(page.date) + "\"";
+  }
+  json += "\n}\n";
+  json += "</script>\n";
+  return json;
+}
+
+/// @brief Generates OpenGraph meta tags for a page.
+/// @param page Page to generate OpenGraph tags for.
+/// @return An HTML string with og meta tags.
+std::string generateOpenGraph(const Page &page) {
+  std::string og;
+  og += "<meta property=\"og:title\" content=\"" + htmlAttrEscape(page.title) +
+        "\">\n";
+  if (!page.description.empty()) {
+    og += "<meta property=\"og:description\" content=\"" +
+          htmlAttrEscape(page.description) + "\">\n";
+  }
+  og += "<meta property=\"og:type\" content=\"website\">\n";
+  return og;
 }

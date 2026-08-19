@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (C) 2026 Fifrok
 #include "yaml.hpp"
-#include "site.hpp"
 #include <array>
 #include <charconv>
 #include <expected>
@@ -339,7 +338,8 @@ bool convertSiteConfig(const glz::generic &node, SiteConfig &out,
 
   for (const std::pair<std::string, glz::generic> &entry : object) {
     const std::string &key = entry.first;
-    if (key != "title" && key != "url" && key != "nav" && key != "pages") {
+    if (key != "title" && key != "url" && key != "nav" && key != "pages" &&
+        key != "jsonLd" && key != "openGraph") {
       error = "unknown config key '" + key + "'";
       return false;
     }
@@ -357,6 +357,22 @@ bool convertSiteConfig(const glz::generic &node, SiteConfig &out,
       return false;
     }
     out.url = object.at("url").get<std::string>();
+  }
+
+  if (object.contains("jsonLd")) {
+    if (!object.at("jsonLd").is_boolean()) {
+      error = "config key 'jsonLd' must be a boolean";
+      return false;
+    }
+    out.jsonLd = object.at("jsonLd").get<bool>();
+  }
+
+  if (object.contains("openGraph")) {
+    if (!object.at("openGraph").is_boolean()) {
+      error = "config key 'openGraph' must be a boolean";
+      return false;
+    }
+    out.openGraph = object.at("openGraph").get<bool>();
   }
 
   if (object.contains("nav")) {

@@ -249,6 +249,50 @@ TEST_CASE("generateSite output is deterministic") {
   CHECK(first == second);
 }
 
+TEST_CASE("generateSite fails on duplicate snippet names") {
+  TestDir templatesDirectory;
+  writeTextFile(templatesDirectory.file("page.html"),
+                R"(<html><body>{{items}}</body></html>)");
+  writeTextFile(templatesDirectory.file("navbar.html"),
+                R"(<nav>{{items}}</nav>)");
+  writeTextFile(templatesDirectory.file("link.html"),
+                R"(<a href="{{href}}">{{text}}</a>)");
+
+  // Duplicate: two snippets with the same stem "card"
+  std::filesystem::create_directories(templatesDirectory.file("sub"));
+  writeTextFile(templatesDirectory.file("card.html"), R"(<div>{{name}}</div>)");
+  writeTextFile(templatesDirectory.file("sub/card.html"),
+                R"(<span>{{name}}</span>)");
+
+  SiteConfig site = minimalSite();
+
+  std::vector<std::filesystem::path> templates = {
+      templatesDirectory.file("page.html"),
+      templatesDirectory.file("navbar.html"),
+      templatesDirectory.file("link.html"),
+      templatesDirectory.file("card.html"),
+      templatesDirectory.file("sub/card.html")};
+
+  TestDir outputDirectory;
+
+  CHECK_FALSE(generateSite(site, templates, outputDirectory.path(),
+                           ensureProseDir(outputDirectory)));
+}
+
+TEST_CASE("generateSite fails on non-html page path") {
+  TestDir templatesDirectory;
+  writeDefaultSnippets(templatesDirectory);
+
+  SiteConfig site = minimalSite();
+  site.pages[0].path = "index.txt";
+
+  TestDir outputDirectory;
+
+  CHECK_FALSE(generateSite(site, defaultSnippetPaths(templatesDirectory),
+                           outputDirectory.path(),
+                           ensureProseDir(outputDirectory)));
+}
+
 TEST_CASE("generateSite renders each lists") {
   TestDir templatesDirectory;
   writeTextFile(templatesDirectory.file("page.html"),
@@ -432,4 +476,117 @@ TEST_CASE("generateSite with writeOutput = false catches errors") {
   CHECK_FALSE(generateSite(site, defaultSnippetPaths(templatesDirectory),
                            outputDirectory.path(),
                            ensureProseDir(outputDirectory), false));
+}
+
+TEST_CASE("generateJsonLd produces valid WebPage structured data") {
+  SiteConfig site;
+  site.title = "Site";
+  site.url = "https://example.com";
+
+  Page page;
+  page.path = "about.html";
+  page.title = "About";
+  page.description = "About us";
+  page.date = "2026-01-01";
+
+  std::string json = generateJsonLd(page, site);
+  CHECK(json.find("\"@type\": \"WebPage\"") != std::string::npos);
+  CHECK(json.find("\"name\": \"About\"") != std::string::npos);
+  CHECK(json.find("\"description\": \"About us\"") != std::string::npos);
+  CHECK(json.find("\"url\": \"https://example.com/about.html") !=
+        std::string::npos);
+  CHECK(json.find("\"dateModified\": \"2026-01-01\"") != std::string::npos);
+}
+
+TEST_CASE(
+    "generateJsonLd escapes special characters in title and description") {
+  SiteConfig site;
+  site.title = "Site";
+  site.url = "https://example.com";
+
+  Page page;
+  page.path = "about.html";
+  page.title = "He said \"hello\"";
+  page.description = "A\\backslash\nand newline";
+  page.date = "2026-01-01";
+
+  std::string json = generateJsonLd(page, site);
+  CHECK(json.find("\"He said \\\"hello\\\"\"") != std::string::npos);
+  CHECK(json.find("A\\\\backslash\\nand newline") != std::string::npos);
+  CHECK(json.find("\\n") != std::string::npos);
+}
+
+TEST_CASE("generateOpenGraph escapes HTML special characters in attributes") {
+  Page page;
+  page.title = "Tom & Jerry <2>";
+  page.description = "He said \"hi\"";
+
+  std::string og = generateOpenGraph(page);
+  CHECK(og.find("Tom &amp; Jerry &lt;2&gt;") != std::string::npos);
+  CHECK(og.find("He said &quot;hi&quot;") != std::string::npos);
+}
+
+TEST_CASE("generateOpenGraph produces og meta tags") {
+  Page page;
+  page.title = "About";
+  page.description = "About us";
+
+  std::string og = generateOpenGraph(page);
+  CHECK(og.find("og:title") != std::string::npos);
+  CHECK(og.find("og:description") != std::string::npos);
+  CHECK(og.find("og:type") != std::string::npos);
+}
+
+TEST_CASE("generateSite injects jsonLd when enabled") {
+  TestDir templatesDirectory;
+  writeTextFile(
+      templatesDirectory.file("page.html"),
+      R"(<html><head>{{jsonLd}}</head><body>{{items}}</body></html>)");
+
+  SiteConfig site;
+  site.title = "Site";
+  site.jsonLd = true;
+
+  Page page;
+  page.path = "index.html";
+  page.title = "Home";
+  page.date = "2026-01-01";
+  site.pages.push_back(page);
+
+  TestDir outputDirectory;
+  std::vector<std::filesystem::path> templates = {
+      templatesDirectory.file("page.html")};
+
+  REQUIRE(generateSite(site, templates, outputDirectory.path(),
+                       ensureProseDir(outputDirectory)));
+
+  const std::string output = readTextFile(outputDirectory.file("index.html"));
+  CHECK(output.find("@type") != std::string::npos);
+}
+
+TEST_CASE("generateSite skips jsonLd when disabled") {
+  TestDir templatesDirectory;
+  writeTextFile(
+      templatesDirectory.file("page.html"),
+      R"(<html><head>{{jsonLd}}</head><body>{{items}}</body></html>)");
+
+  SiteConfig site;
+  site.title = "Site";
+  site.jsonLd = false;
+
+  Page page;
+  page.path = "index.html";
+  page.title = "Home";
+  page.date = "2026-01-01";
+  site.pages.push_back(page);
+
+  TestDir outputDirectory;
+  std::vector<std::filesystem::path> templates = {
+      templatesDirectory.file("page.html")};
+
+  REQUIRE(generateSite(site, templates, outputDirectory.path(),
+                       ensureProseDir(outputDirectory)));
+
+  const std::string output = readTextFile(outputDirectory.file("index.html"));
+  CHECK(output.find("@type") == std::string::npos);
 }

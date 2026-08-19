@@ -38,4 +38,6 @@ struct SiteConfig {
   std::string url;
   std::vector<NavLink> nav;
   std::vector<Page> pages;
+  bool jsonLd{false};
+  bool openGraph{false};
 };
