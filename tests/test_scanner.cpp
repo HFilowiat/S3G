@@ -47,6 +47,15 @@ TEST_CASE("findHtmlFiles on empty directory") {
   CHECK(found.empty());
 }
 
+TEST_CASE("findHtmlFiles on non-existent directory") {
+  const std::filesystem::path bogus = "/tmp/s3g_nonexistent_dir_abc123";
+  const std::expected<std::vector<std::filesystem::path>, std::string> result =
+      findHtmlFiles(bogus);
+
+  CHECK_FALSE(result.has_value());
+  CHECK(result.error().find("can't scan") != std::string::npos);
+}
+
 TEST_CASE("findHtmlFiles respects the depth cap") {
   TestDir directory;
   std::filesystem::create_directories(directory.file("l1/l2/l3/l4/l5/l6"));

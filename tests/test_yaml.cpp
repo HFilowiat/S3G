@@ -366,6 +366,24 @@ pages:
     elements:
       - snippet: a
 )");
+
+  expectRejected("page date is a number", R"(title: x
+pages:
+  - path: i.html
+    title: t
+    date: 123
+    elements:
+      - snippet: a
+)");
+
+  expectRejected("page description is a boolean", R"(title: x
+pages:
+  - path: i.html
+    title: t
+    description: true
+    elements:
+      - snippet: a
+)");
 }
 
 TEST_CASE("parseConfig parses lists") {
