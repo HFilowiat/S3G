@@ -38,7 +38,8 @@ Prose content from external markdown or plain text files can be loaded into elem
 #### Output
 
 - [x] Copy `--static` (default `./static`) verbatim into `--output`
-- [ ] Multi-target output; render the element tree to RSS/Atom, `sitemap.xml`, JSON-LD, OpenGraph, and a `search.json` index
+- [x] JSON-LD and OpenGraph
+- [ ] Multi-target output; render the element tree to RSS/Atom, `sitemap.xml`, and a `search.json` index
 - [ ] Localizations: per element rendering locale subdirectories (will try to introduce no new dependencies)
 
 #### Dev experience
@@ -51,7 +52,11 @@ Prose content from external markdown or plain text files can be loaded into elem
   - [ ] source file and line/column locations
   - [ ] highlighted source spans
   - [ ] contextual help for parser and validation errors
-- [x] a `--check` validation, compile without writing the output
+- [x] `--check` validation, compile without writing the output
+- [x] `--doctor` full site audit with accessibility checks
+- [x] internal link detection (HTML and prose)
+- [x] Metadata warnings for missing `description`/`date`
+- [x] `--doctor` warns when `{{jsonLd}}`/`{{openGraph}}` placeholders are missing from `page.html`
 
 ## Requirements
 
@@ -79,10 +84,8 @@ ctest --preset debug
 Place `.html` snippets in `./templates`, write a `config.yaml`, and run:
 
 ```bash
-./build/debug/s3g --templates ./templates --input config.yaml --output ./site
+./build/debug/s3g --templates ./templates --input config.yaml
 ```
-
-`--output` defaults to `./` right now, so pass it explicitly.
 
 Files in `--static` (default `./static`) are copied verbatim into `--output`, e.g. `static/style.css` becomes `site/style.css`.
 
@@ -91,6 +94,8 @@ If you use the `{{prose}}` template slot, pass `--prose` to set the prose direct
 ```bash
 ./build/debug/s3g --templates ./templates --input config.yaml --output ./site --prose ./prose
 ```
+
+Pass `--quiet` to suppress progress output (errors and warnings still print to stderr).
 
 Run `./build/debug/s3g --help` for the full option list.
 
