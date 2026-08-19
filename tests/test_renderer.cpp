@@ -3,6 +3,7 @@
 
 #include "TestDir.hpp"
 #include "renderer.hpp"
+#include "site.hpp"
 #include <doctest/doctest.h>
 #include <filesystem>
 #include <optional>
@@ -290,8 +291,7 @@ TEST_CASE("generateSite renders prose from file") {
   TestDir templatesDirectory;
   writeTextFile(templatesDirectory.file("page.html"),
                 R"(<html><body>{{items}}</body></html>)");
-  writeTextFile(templatesDirectory.file("prose.html"),
-                R"({{prose}})");
+  writeTextFile(templatesDirectory.file("prose.html"), R"({{prose}})");
 
   TestDir proseDirectory;
   writeTextFile(proseDirectory.file("intro.md"), "# Hello");
@@ -404,4 +404,32 @@ TEST_CASE("generateSite strips unset prose placeholder") {
 
   CHECK(output.find("{{") == std::string::npos);
   CHECK(output.find("prose") == std::string::npos);
+}
+
+TEST_CASE(
+    "generateSite with writeOutput = false does not create output directory") {
+  TestDir templatesDirectory;
+  writeDefaultSnippets(templatesDirectory);
+
+  SiteConfig site = minimalSite();
+  TestDir outputDirectory;
+
+  REQUIRE(generateSite(site, defaultSnippetPaths(templatesDirectory),
+                       outputDirectory.path(), ensureProseDir(outputDirectory),
+                       false));
+
+  CHECK_FALSE(std::filesystem::exists(outputDirectory.file("index.html")));
+}
+
+TEST_CASE("generateSite with writeOutput = false catches errors") {
+  TestDir templatesDirectory;
+  writeDefaultSnippets(templatesDirectory);
+
+  SiteConfig site = minimalSite();
+  site.pages[0].elements[0].snippet = "ghost";
+  TestDir outputDirectory;
+
+  CHECK_FALSE(generateSite(site, defaultSnippetPaths(templatesDirectory),
+                           outputDirectory.path(),
+                           ensureProseDir(outputDirectory), false));
 }

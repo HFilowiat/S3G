@@ -64,6 +64,10 @@ int main(int argc, char *argv[]) {
     std::println(stderr, "Failed to generate site: {}", generated.error());
     return EXIT_FAILURE;
   }
+  if (options.check) {
+    std::println("Validation passed");
+    return EXIT_SUCCESS;
+  }
   std::println("Rendered {} pages", site->pages.size());
 
   const std::expected<void, std::string> copied =

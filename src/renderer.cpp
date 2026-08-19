@@ -152,12 +152,14 @@ bool writeFile(const std::filesystem::path &path, const std::string &content,
 /// @param site Parsed site config.
 /// @param htmlTemplates Full paths to the .html snippet templates.
 /// @param outputDirectory Directory the rendered pages are written to.
+/// @param writeOutput When false, only validate (still renders, but no dir
+/// creation or file writes)
 /// @return void on success, or the failure reason.
 std::expected<void, std::string>
 generateSite(const SiteConfig &site,
              const std::vector<std::filesystem::path> &htmlTemplates,
              const std::filesystem::path &outputDirectory,
-             const std::filesystem::path &proseDirectory) {
+             const std::filesystem::path &proseDirectory, bool writeOutput) {
   std::map<std::string, std::vector<tpl::Node>> snippets;
   std::string error;
 
@@ -228,8 +230,10 @@ generateSite(const SiteConfig &site,
                              "': " + renderResult.error());
     }
 
-    if (!writeFile(outputDirectory / page.path, rendered, error)) {
-      return std::unexpected("Failed to write " + page.path + ": " + error);
+    if (writeOutput) {
+      if (!writeFile(outputDirectory / page.path, rendered, error)) {
+        return std::unexpected("Failed to write " + page.path + ": " + error);
+      }
     }
   }
 

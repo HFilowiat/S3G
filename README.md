@@ -51,7 +51,7 @@ Prose content from external markdown or plain text files can be loaded into elem
   - [ ] source file and line/column locations
   - [ ] highlighted source spans
   - [ ] contextual help for parser and validation errors
-- [ ] a `--check` validation, compile without writing the output
+- [x] a `--check` validation, compile without writing the output
 
 ## Requirements
 

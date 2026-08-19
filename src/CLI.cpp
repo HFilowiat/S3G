@@ -41,6 +41,8 @@ std::expected<CliOptions, int> parseArgs(int argc, char *argv[]) {
       ->default_val("./prose")
       ->type_name("PATH");
 
+  app.add_flag("--check", options.check, "Validate without writing output");
+
   try {
     app.parse(argc, argv);
   } catch (const CLI::ParseError &e) {
