@@ -1,4 +1,4 @@
-The site config is a single YAML file that describes the entire site. All paths are relative to the working directory.
+Everything about your site lives in a single YAML file. One thing to keep in mind: all paths are relative to wherever you run s3g from.
 
 ## Site metadata
 
@@ -10,7 +10,21 @@ url: https://example.com
 | Field | Required | Description |
 |-------|----------|-------------|
 | `title` | Yes | Used as `{{siteTitle}}` in templates and in the `<title>` tag. |
-| `url` | No | Reserved for future use (RSS, sitemap, canonical URLs). |
+| `url` | No | Site base URL. Needed for JSON-LD structured data when `jsonLd` is enabled. If you're going to use JSON-LD you should set this; otherwise the structured data won't have a proper URL. |
+
+## Structured data
+
+```yaml
+jsonLd: true
+openGraph: true
+```
+
+| Field | Default | Description |
+|-------|---------|-------------|
+| `jsonLd` | `false` | Inject a `<script type="application/ld+json">` block into each page. Uses `date`, `description`, and `url` when present. `page.html` must contain a `{{jsonLd}}` placeholder when this field is set to `true`. |
+| `openGraph` | `false` | Inject `<meta property="og:...">` tags into each page. Uses `title` and `description`. `page.html` must contain an `{{openGraph}}` placeholder when this field is set to `true`. |
+
+I'd recommend enabling both if you care about SEO. They won't hurt anything if you don't need them, but they will help search engines understand your pages.
 
 ## Navigation
 
@@ -33,9 +47,9 @@ Navigation is rendered by the `{{navbar}}` slot in `page.html`.
 
 ## Required snippets
 
-Some snippet names are reserved by the renderer:
+A few names are reserved and have special meaning:
 
-- **`page`** is required. The outer wrapper for every page. Must contain `{{items}}` and `{{navbar}}`.
+- **`page`** is required. It acts as the outer wrapper for every page. Must contain `{{items}}` and `{{navbar}}`.
 - **`navbar`** is required if `nav` has entries. Renders the navigation bar. Must contain `{{items}}`.
 - `link` is required if `nav` has entries. Renders each navigation link with `{{text}}` and `{{href}}`.
 
@@ -50,14 +64,14 @@ pages:
         title: Welcome
 ```
 
-Each page has:
+Pages have a few fields you need to know about:
 
 | Field | Required | Description |
 |-------|----------|-------------|
-| `path` | Yes | Output filename (e.g. `about.html`). Must be unique across pages. |
+| `path` | Yes | Output filename (e.g. `about.html`). Must be unique across pages and end in `.html` or `.htm`. |
 | `title` | Yes | Page title, available as `{{title}}` in templates. |
-| `date` | No | ISO date string. Parsed but not yet available in templates. |
-| `description` | No | Page description. Parsed but not yet available in templates. |
+| `date` | No | ISO date string. Used in JSON-LD structured data and available as `{{date}}` in templates. |
+| `description` | No | Page description. Used in JSON-LD and OpenGraph meta tags, available as `{{description}}` in templates. |
 | `elements` | Yes | List of elements that make up the page body. |
 
 ## Elements
@@ -78,11 +92,11 @@ Each element selects a snippet and provides its content:
 | `lists` | No | Named lists for `{{#each}}` loops. |
 | `from` | No | Path to an external prose file (`.md`, `.txt`) rendered into `{{prose}}`. Must be relative, must not contain `..`, and must stay inside the `--prose` directory. |
 
-Any scalar key on an element that isn't `snippet`, `items`, `lists`, or `from` is treated as a template value and accessible as `{{key}}` in the snippet.
+Any key you throw on an element (other than the reserved ones) becomes a template variable. So if you write `title: Fast`, you get `{{title}}` inside your snippet.
 
 ## Lists
 
-Lists are used with `{{#each}}` loops. Define them under `lists` on an element:
+Lists are used with `{{#each}}` loops. You can define them under `lists` on an element:
 
 ```yaml
 - snippet: featureList
@@ -94,7 +108,7 @@ Lists are used with `{{#each}}` loops. Define them under `lists` on an element:
           text: Second feature
 ```
 
-Each entry has a `data` map whose keys become `{{key}}` values inside the loop body. Entries also support an optional `name` field that becomes available as `{{name}}` inside the loop body.
+Each entry has a `data` map, its keys become `{{key}}` values inside the loop. You can also add an optional `name` field if you need it.
 
 ## YAML reuse
 
@@ -107,4 +121,8 @@ The config is real YAML, so anchors and aliases work:
   text: *tagline
 ```
 
-See the [glaze YAML documentation](https://stephenberry.github.io/glaze/yaml/) for parser limitations.
+Good for repeated values, but not much else. See the [glaze YAML documentation](https://stephenberry.github.io/glaze/yaml/) for parser limitations; it's not full YAML 1.2
+
+## Doctor warnings
+
+If you run `--doctor`, it'll warn you if you enabled `jsonLd` or `openGraph` but forgot to add the corresponding placeholders in `page.html`.

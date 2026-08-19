@@ -1,12 +1,6 @@
-## Requirements
-
-- CMake 3.25 or newer
-- A C++23 compiler (Clang 18+ or GCC 13+)
-- Ninja
-
 ## Build from source
 
-Clone the repository and build with CMake presets:
+The only way to get S3G is building it yourself. You'll need CMake and a C++23 compiler.
 
 ```bash
 git clone https://codeberg.org/Fifrok/s3g.git
@@ -17,10 +11,9 @@ cmake --build --preset release
 
 The binary will be at `build/release/s3g`.
 
-
 ## Create your first site
 
-Create a directory structure like this:
+You need a directory structure like this:
 
 ```
 my-site/
@@ -30,10 +23,12 @@ my-site/
 │   └── hero.html
 ```
 
-A minimal `config.yaml`:
+Here's a minimal `config.yaml` to get you going:
 
 ```yaml
 title: My Site
+jsonLd: true
+openGraph: true
 
 nav:
   - text: Home
@@ -47,7 +42,7 @@ pages:
         title: Hello World
 ```
 
-Two snippets are needed. `templates/page.html` is the outer wrapper and every page is rendered inside it:
+You'll need two snippets to start. `templates/page.html` is the outer wrapper, every page gets rendered inside it:
 
 ```html
 <!DOCTYPE html>
@@ -55,6 +50,8 @@ Two snippets are needed. `templates/page.html` is the outer wrapper and every pa
 <head>
   <meta charset="UTF-8">
   <title>{{siteTitle}} - {{title}}</title>
+  {{jsonLd}}
+  {{openGraph}}
 </head>
 <body>
   {{navbar}}
@@ -65,7 +62,7 @@ Two snippets are needed. `templates/page.html` is the outer wrapper and every pa
 </html>
 ```
 
-`templates/hero.html` is the content snippet selected in the config:
+This is how the `hero` snippet referenced in the config might look:
 
 ```html
 <section>
@@ -75,9 +72,9 @@ Two snippets are needed. `templates/page.html` is the outer wrapper and every pa
 
 ## Required snippets
 
-Some snippet names are reserved by the renderer:
+A few names are reserved and have special meaning:
 
-- **`page`** is required. The outer wrapper for every page. Must contain `{{items}}` and `{{navbar}}`.
+- **`page`** is required. The outer wrapper for every page. Must contain `{{items}}`, and should contain `{{navbar}}`. If you forget these, things will break in confusing ways.
 - **`navbar`** is required if `nav` has entries. Renders the navigation bar. Must contain `{{items}}`.
 - **`link`** is required if `nav` has entries. Renders each navigation link with `{{text}}` and `{{href}}`.
 
@@ -89,7 +86,7 @@ s3g --templates ./templates --input config.yaml --output ./site
 
 Open `site/index.html` in your browser.
 
-To include CSS, images, or other static files, place them in `./static` (the default). They are copied verbatim into the output directory.
+Any CSS, images, or other static files go in `./static` by default, they get copied as-is into the output. You don't need to worry about them unless you want custom assets, or to make your own theme (you should, I'm not a designer).
 
 ## CLI options
 
@@ -97,6 +94,10 @@ To include CSS, images, or other static files, place them in `./static` (the def
 |------|---------|-------------|
 | `--templates`, `-t` | `./templates` | Directory containing `.html` snippet files. |
 | `--input`, `-i` | `./config.yaml` | Path to the YAML site config. |
-| `--output`, `-o` | `./` | Output directory for rendered pages. |
+| `--output`, `-o` | `./site` | Output directory for rendered pages. |
 | `--static`, `-s` | `./static` | Directory copied verbatim into output. |
 | `--prose` | `./prose` | Directory containing prose content files (`.md`, `.txt`). |
+| `--check` | off | Validate the site (templates, config, links, metadata) without writing output. I'd recommend running this before deploying. |
+| `--doctor` | off | Full site audit: renders pages to a temp directory and checks accessibility. Goes further than `--check`. |
+| `--quiet` | off | Suppress progress output (errors and warnings still print to stderr). Made for using s3g in a script. |
+| `--version` | - | Print version and exit. |
