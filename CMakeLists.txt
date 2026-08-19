@@ -33,6 +33,20 @@ fetchcontent_declare(
 )
 fetchcontent_makeavailable(md4c)
 
+# lexbor (HTML parser)
+set(LEXBOR_BUILD_SHARED OFF)
+set(LEXBOR_BUILD_STATIC ON)
+set(LEXBOR_BUILD_TESTS OFF)
+set(LEXBOR_BUILD_EXAMPLES OFF)
+
+fetchcontent_declare(
+  lexbor
+  GIT_REPOSITORY https://github.com/lexborisov/lexbor.git
+  GIT_TAG v3.0.0
+)
+
+fetchcontent_makeavailable(lexbor)
+
 # CLI argument parsing
 set(CLI11_BUILD_TESTS OFF)
 set(CLI11_BUILD_EXAMPLES OFF)
