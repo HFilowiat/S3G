@@ -28,7 +28,7 @@ std::expected<CliOptions, int> parseArgs(int argc, char *argv[]) {
       ->type_name("PATH");
 
   app.add_option("-o,--output", options.output, "Destination directory")
-      ->default_val("./")
+      ->default_val("./site")
       ->type_name("PATH");
 
   app.add_option("-s,--static", options.staticDir,
@@ -43,6 +43,10 @@ std::expected<CliOptions, int> parseArgs(int argc, char *argv[]) {
 
   app.add_flag("--check", options.check, "Validate without writing output");
 
+  app.add_flag("--doctor", options.doctor, "Run full site audit");
+
+  app.add_flag("--quiet", options.quiet, "Suppress progress output");
+
   try {
     app.parse(argc, argv);
   } catch (const CLI::ParseError &e) {
@@ -56,5 +60,9 @@ std::expected<CliOptions, int> parseArgs(int argc, char *argv[]) {
 /// @return true if the path exists, false if not found or an error
 bool pathExists(std::string_view pathToCheck) {
   std::error_code pathEC;
-  return std::filesystem::exists(pathToCheck, pathEC);
+  const bool exists = std::filesystem::exists(pathToCheck, pathEC);
+  if (pathEC) {
+    return false;
+  }
+  return exists;
 }

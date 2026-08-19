@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (C) 2026 Fifrok
 
+#include "TestDir.hpp"
 #include "checker.hpp"
 #include "site.hpp"
 #include <doctest/doctest.h>
+#include <filesystem>
 #include <vector>
 
 TEST_CASE("checkInternalLinks detects broken nav link") {
@@ -96,4 +98,42 @@ TEST_CASE("checkMetadata passes when metadata present") {
   site.pages.push_back(page);
 
   CHECK(checkMetadata(site).empty());
+}
+
+TEST_CASE("runDoctor collects all issues") {
+  SiteConfig site;
+  site.title = "Site";
+
+  Page page;
+  page.path = "index.html";
+  page.title = "Home";
+
+  Element element;
+  element.snippet = "card";
+  element.values["link"] = "missing.html";
+  page.elements.push_back(element);
+
+  site.pages.push_back(page);
+  site.nav.push_back({"Home", "index.html"});
+  site.nav.push_back({"Ghost", "ghost.html"});
+
+  TestDir templatesDir;
+  writeTextFile(
+      templatesDir.file("page.html"),
+      R"(<html><head><title>{{siteTitle}} - {{title}}</title></head><body>{{items}}</body></html>)");
+  writeTextFile(templatesDir.file("navbar.html"), R"(<nav>{{items}}</nav>)");
+  writeTextFile(templatesDir.file("link.html"),
+                R"(<a href="{{href}}">{{text}}</a>)");
+  writeTextFile(templatesDir.file("card.html"), R"(<div>{{link}}</div>)");
+
+  std::vector<std::filesystem::path> templates = {
+      templatesDir.file("page.html"), templatesDir.file("navbar.html"),
+      templatesDir.file("link.html"), templatesDir.file("card.html")};
+
+  TestDir outputDir;
+  auto result = runDoctor(site, templates, outputDir.path());
+  REQUIRE(result);
+
+  CHECK(result->linkErrorCount > 0);
+  CHECK(result->metadataWarningCount > 0);
 }

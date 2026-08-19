@@ -42,7 +42,7 @@ TEST_CASE("CLI defaults") {
   const CliOptions options = parseOk({});
   CHECK(options.templates == std::filesystem::path{"./templates"});
   CHECK(options.input == std::filesystem::path{"./config.yaml"});
-  CHECK(options.output == std::filesystem::path{"./"});
+  CHECK(options.output == std::filesystem::path{"./site"});
   CHECK(options.staticDir == std::filesystem::path{"./static"});
 };
 

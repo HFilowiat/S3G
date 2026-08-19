@@ -9,10 +9,12 @@
 struct CliOptions {
   std::filesystem::path templates{"./templates"};
   std::filesystem::path input{"./config.yaml"};
-  std::filesystem::path output;
+  std::filesystem::path output{"./site"};
   std::filesystem::path staticDir{"./static"};
   std::filesystem::path proseDir{"./prose"};
   bool check{false};
+  bool doctor{false};
+  bool quiet{false};
 };
 
 std::expected<CliOptions, int> parseArgs(int argc, char *argv[]);
