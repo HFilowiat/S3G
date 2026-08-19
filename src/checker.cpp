@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (C) 2026 Fifrok
 
-#include "linkChecker.hpp"
+#include "checker.hpp"
 #include "site.hpp"
 #include <set>
 #include <string>
@@ -36,4 +36,21 @@ std::vector<LinkCheckResult> checkInternalLinks(const SiteConfig &site) {
     }
   }
   return broken;
+}
+
+std::vector<MetadataWarning> checkMetadata(const SiteConfig &site) {
+  std::vector<MetadataWarning> warnings;
+
+  for (const Page &page : site.pages) {
+
+    if (page.description.empty()) {
+      warnings.push_back({page.path, "description", "Page has no description"});
+    }
+
+    if (page.date.empty()) {
+      warnings.push_back({page.path, "date", "Page has no date"});
+    }
+  }
+
+  return warnings;
 }

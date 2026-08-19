@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (C) 2026 Fifrok
 #include "CLI.hpp"
-#include "linkChecker.hpp"
+#include "checker.hpp"
 #include "renderer.hpp"
 #include "scanner.hpp"
 #include "static.hpp"
@@ -15,6 +15,7 @@
 
 int main(int argc, char *argv[]) {
   const std::expected<CliOptions, int> parsedArgs = parseArgs(argc, argv);
+  bool checkPassed = true; // flag for --check
   if (!parsedArgs) {
     return parsedArgs.error();
   }
@@ -73,12 +74,28 @@ int main(int argc, char *argv[]) {
                    link.linkTarget);
     }
     if (options.check) {
-      return EXIT_FAILURE;
+      checkPassed = false;
     }
     std::println(stderr, "WARNING: {} broken link(s) found",
                  brokenLinks.size());
   }
 
+  // NOTE: Not sure what the right behaviour for this is. On one hand metadata
+  // isn't required, on the other validation passing when there's warnings is
+  // kinda weird. Maybe adding a `--strict` option has merit?
+  const std::vector<MetadataWarning> metadataWarnings = checkMetadata(*site);
+  if (!metadataWarnings.empty()) {
+    for (const MetadataWarning &warn : metadataWarnings) {
+      std::println(stderr, "Metadata warning in {}: {}", warn.page,
+                   warn.message);
+    }
+    std::println(stderr, "WARNING: {} metadata warning(s) found",
+                 metadataWarnings.size());
+  }
+
+  if (!checkPassed) {
+    return EXIT_FAILURE;
+  }
   if (options.check) {
     std::println("Validation passed");
     return EXIT_SUCCESS;

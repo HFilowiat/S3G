@@ -12,3 +12,11 @@ struct LinkCheckResult {
 };
 
 std::vector<LinkCheckResult> checkInternalLinks(const SiteConfig &site);
+
+struct MetadataWarning {
+  std::string page;
+  std::string field;
+  std::string message;
+};
+
+std::vector<MetadataWarning> checkMetadata(const SiteConfig &site);
