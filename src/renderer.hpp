@@ -14,7 +14,3 @@ generateSite(const SiteConfig &site,
              const std::filesystem::path &outputDirectory,
              const std::filesystem::path &proseDirectory,
              bool writeOutput = true);
-
-std::string generateJsonLd(const Page &page, const SiteConfig &site);
-
-std::string generateOpenGraph(const Page &page);
