@@ -29,7 +29,7 @@ pages:
         title: What S3G is
         items:
           - snippet: paragraph
-            text: S3G is a small static site generator. You write HTML snippets, CSS, and a YAML config, and it renders plain HTML pages. The whole thing is around 2000 lines of C++.
+            text: S3G is a small static site generator. You write HTML snippets, CSS, and a YAML config, and it renders plain HTML pages.
       - snippet: section
         title: Next steps
         items:
@@ -45,11 +45,7 @@ pages:
             title: Config Reference
             description: YAML structure, fields, and examples.
             link: config-reference.html
-      - snippet: footer
-        text: A small static site generator written in C++23.
-        items:
-          - snippet: paragraph
-            text: MIT licensed. Source on Codeberg.
+
 
   - path: getting-started.html
     title: Getting Started

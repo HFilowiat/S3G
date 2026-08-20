@@ -20,73 +20,77 @@
 <meta property="og:description" content="S3G - a small static site generator written in C++23.">
 <meta property="og:type" content="website">
 
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="simple.css">
 </head>
 <body>
-  <nav class="background">
-  <ul class="main">
-    <li class="main">
-  <a class="accent" href="index.html">Home</a>
+  <header>
+    <nav>
+  <ul>
+    <li>
+  <a href="index.html">Home</a>
 </li>
-<li class="main">
-  <a class="accent" href="getting-started.html">Getting Started</a>
+<li>
+  <a href="getting-started.html">Getting Started</a>
 </li>
-<li class="main">
-  <a class="accent" href="templates.html">Templates</a>
+<li>
+  <a href="templates.html">Templates</a>
 </li>
-<li class="main">
-  <a class="accent" href="config-reference.html">Config</a>
+<li>
+  <a href="config-reference.html">Config</a>
 </li>
-<li class="main">
-  <a class="accent" href="live-server.html">Live Server</a>
+<li>
+  <a href="live-server.html">Live Server</a>
 </li>
 
   </ul>
 </nav>
 
+  </header>
   <main>
-    <section class="background hero">
-  <h1 class="main">S3G</h1>
+    <header>
+  <h1>S3G</h1>
   
-  <p class="main hero-subtitle">A small static site generator written in C++23.</p>
+  <p>A small static site generator written in C++23.</p>
   
   
-  <a class="accent button" href="getting-started.html">Get started</a>
+  <a href="getting-started.html"><strong>Get started</strong></a>
   
-</section>
-<section class="background">
-  <h2 class="main">What S3G is</h2>
-  <div class="grid"><p class="main">S3G is a small static site generator. You write HTML snippets, CSS, and a YAML config, and it renders plain HTML pages. The whole thing is around 2000 lines of C++.</p>
-</div>
-</section>
-<section class="background">
-  <h2 class="main">Next steps</h2>
-  <div class="grid"><article class="background card">
-  <a class="accent" href="getting-started.html"><h3 class="main">Getting Started</h3></a>
-  
-  <p class="main">Build from source and create your first site.</p>
-  
-</article>
-<article class="background card">
-  <a class="accent" href="templates.html"><h3 class="main">Templates</h3></a>
-  
-  <p class="main">How snippets work and the template language.</p>
-  
-</article>
-<article class="background card">
-  <a class="accent" href="config-reference.html"><h3 class="main">Config Reference</h3></a>
-  
-  <p class="main">YAML structure, fields, and examples.</p>
-  
-</article>
-</div>
-</section>
-<footer class="background">
-  <p class="main">A small static site generator written in C++23.</p>
-  <p class="main">MIT licensed. Source on Codeberg.</p>
+</header>
+<section>
+  <h2>What S3G is</h2>
+  <p>S3G is a small static site generator. You write HTML snippets, CSS, and a YAML config, and it renders plain HTML pages.</p>
 
-</footer>
+</section>
+<section>
+  <h2>Next steps</h2>
+  <aside>
+  <h3>Getting Started</h3>
+  
+  <p>Build from source and create your first site.</p>
+  
+  <a href="getting-started.html"><strong>Learn more</strong></a>
+</aside>
+<aside>
+  <h3>Templates</h3>
+  
+  <p>How snippets work and the template language.</p>
+  
+  <a href="templates.html"><strong>Learn more</strong></a>
+</aside>
+<aside>
+  <h3>Config Reference</h3>
+  
+  <p>YAML structure, fields, and examples.</p>
+  
+  <a href="config-reference.html"><strong>Learn more</strong></a>
+</aside>
+
+</section>
 
   </main>
+  <footer>
+    <p>A small static site generator written in C++23.</p>
+    <p>Generated with <a href="https://codeberg.org/hfilowiat/s3g">S3G</a>. Styled with <a href="https://simplecss.org">Simple.css</a>.</p>
+  </footer>
 </body>
 </html>

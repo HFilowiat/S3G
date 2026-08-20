@@ -20,33 +20,35 @@
 <meta property="og:description" content="Setting up a local live-reloading development server.">
 <meta property="og:type" content="website">
 
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="simple.css">
 </head>
 <body>
-  <nav class="background">
-  <ul class="main">
-    <li class="main">
-  <a class="accent" href="index.html">Home</a>
+  <header>
+    <nav>
+  <ul>
+    <li>
+  <a href="index.html">Home</a>
 </li>
-<li class="main">
-  <a class="accent" href="getting-started.html">Getting Started</a>
+<li>
+  <a href="getting-started.html">Getting Started</a>
 </li>
-<li class="main">
-  <a class="accent" href="templates.html">Templates</a>
+<li>
+  <a href="templates.html">Templates</a>
 </li>
-<li class="main">
-  <a class="accent" href="config-reference.html">Config</a>
+<li>
+  <a href="config-reference.html">Config</a>
 </li>
-<li class="main">
-  <a class="accent" href="live-server.html">Live Server</a>
+<li>
+  <a href="live-server.html">Live Server</a>
 </li>
 
   </ul>
 </nav>
 
+  </header>
   <main>
-    <h1 class="main">Live Server</h1>
-<section class="background prose">
+    <h1>Live Server</h1>
+<section>
   <p>If you wish to have a live preview, you may use a file watcher that rebuilds on changes and a local HTTP server. All of the below approaches have their own drawbacks, and are probably worse than a built-in <code>--serve</code> but that isn&#39;t in the scope of this project at the moment.</p>
 <h2>Auto-reload</h2>
 <p>All of these solutions use <a href="https://watchexec.github.io/">watchexec</a> as the file watcher for the site configuration files (<code>config.yaml</code>, <code>./templates</code>, <code>./static</code> and <code>./prose</code>), any other file watcher will work just as well. Any other HTTP servers will also work just as well as the ones listed, this is just a list of examples.</p>
@@ -116,5 +118,9 @@ browser-sync start --server site --files &quot;site/**&quot;
 </section>
 
   </main>
+  <footer>
+    <p>A small static site generator written in C++23.</p>
+    <p>Generated with <a href="https://codeberg.org/hfilowiat/s3g">S3G</a>. Styled with <a href="https://simplecss.org">Simple.css</a>.</p>
+  </footer>
 </body>
 </html>

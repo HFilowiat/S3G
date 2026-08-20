@@ -1,9 +1,9 @@
-<section class="background hero">
-  <h1 class="main">{{title}}</h1>
+<header>
+  <h1>{{title}}</h1>
   {{#when subtitle}}
-  <p class="main hero-subtitle">{{subtitle}}</p>
+  <p>{{subtitle}}</p>
   {{/when}}
   {{#when linkHref}}
-  <a class="accent button" href="{{linkHref}}">{{linkText}}</a>
+  <a href="{{linkHref}}"><strong>{{linkText}}</strong></a>
   {{/when}}
-</section>
+</header>

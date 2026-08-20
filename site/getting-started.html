@@ -20,40 +20,42 @@
 <meta property="og:description" content="Build from source, create your first site, and learn the CLI.">
 <meta property="og:type" content="website">
 
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="simple.css">
 </head>
 <body>
-  <nav class="background">
-  <ul class="main">
-    <li class="main">
-  <a class="accent" href="index.html">Home</a>
+  <header>
+    <nav>
+  <ul>
+    <li>
+  <a href="index.html">Home</a>
 </li>
-<li class="main">
-  <a class="accent" href="getting-started.html">Getting Started</a>
+<li>
+  <a href="getting-started.html">Getting Started</a>
 </li>
-<li class="main">
-  <a class="accent" href="templates.html">Templates</a>
+<li>
+  <a href="templates.html">Templates</a>
 </li>
-<li class="main">
-  <a class="accent" href="config-reference.html">Config</a>
+<li>
+  <a href="config-reference.html">Config</a>
 </li>
-<li class="main">
-  <a class="accent" href="live-server.html">Live Server</a>
+<li>
+  <a href="live-server.html">Live Server</a>
 </li>
 
   </ul>
 </nav>
 
+  </header>
   <main>
-    <h1 class="main">Getting Started</h1>
-<section class="background">
-  <h2 class="main">Requirements</h2>
-  <ul class="main">
-    <li class="main">CMake 3.25 or newer</li><li class="main">A C++23 compiler (Clang 18+ or GCC 13+)</li><li class="main">Ninja</li>
+    <h1>Getting Started</h1>
+<section>
+  <h2>Requirements</h2>
+  <ul>
+    <li>CMake 3.25 or newer</li><li>A C++23 compiler (Clang 18+ or GCC 13+)</li><li>Ninja</li>
   </ul>
   
 </section>
-<section class="background prose">
+<section>
   <h2>Build from source</h2>
 <p>The only way to get S3G is building it yourself. You&#39;ll need CMake and a C++23 compiler.</p>
 <pre><code class="language-bash">git clone https://codeberg.org/Fifrok/s3g.git
@@ -119,7 +121,7 @@ pages:
 <pre><code class="language-bash">s3g --templates ./templates --input config.yaml --output ./site
 </code></pre>
 <p>Open <code>site/index.html</code> in your browser.</p>
-<p>Any CSS, images, or other static files go in <code>./static</code> by default, they get copied as-is into the output. You don&#39;t need to worry about them unless you want custom assets, or to make your own theme (you should, I&#39;m not a designer).</p>
+<p>Any CSS, images, or other static files go in <code>./static</code> by default, they get copied as-is into the output.</p>
 <h2>CLI options</h2>
 <table>
 <thead>
@@ -163,7 +165,7 @@ pages:
 <tr>
 <td><code>--doctor</code></td>
 <td>off</td>
-<td>Full site audit: renders pages to a temp directory and checks accessibility. Goes further than <code>--check</code>.</td>
+<td>Full site audit: renders pages to a temp directory and checks basic accessibility. Goes further than <code>--check</code>.</td>
 </tr>
 <tr>
 <td><code>--quiet</code></td>
@@ -179,9 +181,14 @@ pages:
 </table>
 <h3>What <code>--doctor</code> checks</h3>
 <p>The doctor mode renders the site to a temp directory, then runs three passes:</p>
-<p><strong>Link checking</strong> — verifies every nav link and element value ending in <code>.html</code> points to a defined page. Also checks links inside prose files (markdown <code>[text](url)</code> links).</p>
-<p><strong>Metadata warnings</strong> — warns when a page is missing <code>description</code> or <code>date</code>.</p>
-<p><strong>Accessibility audit</strong> — parses each rendered page with lexbor and checks:</p>
+<ul>
+<li><p>Link checking; verifies every nav link and element value ending in <code>.html</code> points to a defined page. Also checks links inside prose files (markdown <code>[text](url)</code> links).</p>
+</li>
+<li><p>Metadata warnings; warns when a page is missing <code>description</code> or <code>date</code>.</p>
+</li>
+<li><p>Accessibility audit; parses each rendered page with lexbor and checks:</p>
+</li>
+</ul>
 <table>
 <thead>
 <tr>
@@ -234,10 +241,14 @@ pages:
 </tbody>
 </table>
 <p>It also warns if <code>page.html</code> is missing <code>{{jsonLd}}</code> or <code>{{openGraph}}</code> placeholders when those features are enabled in config.</p>
-<p><code>--doctor</code> exits with a non-zero code when link errors or accessibility errors are found, so it can be used in CI pipelines.</p>
+<p><code>--doctor</code> exits with a non-zero code when link errors or accessibility errors are found, so it may be used in CI pipelines.</p>
 
 </section>
 
   </main>
+  <footer>
+    <p>A small static site generator written in C++23.</p>
+    <p>Generated with <a href="https://codeberg.org/hfilowiat/s3g">S3G</a>. Styled with <a href="https://simplecss.org">Simple.css</a>.</p>
+  </footer>
 </body>
 </html>

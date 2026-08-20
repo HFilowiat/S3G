@@ -86,7 +86,7 @@ s3g --templates ./templates --input config.yaml --output ./site
 
 Open `site/index.html` in your browser.
 
-Any CSS, images, or other static files go in `./static` by default, they get copied as-is into the output. You don't need to worry about them unless you want custom assets, or to make your own theme (you should, I'm not a good designer).
+Any CSS, images, or other static files go in `./static` by default, they get copied as-is into the output.
 
 ## CLI options
 

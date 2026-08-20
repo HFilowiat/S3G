@@ -20,33 +20,35 @@
 <meta property="og:description" content="How snippets work, variable substitution, conditionals, loops, and the template language.">
 <meta property="og:type" content="website">
 
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="simple.css">
 </head>
 <body>
-  <nav class="background">
-  <ul class="main">
-    <li class="main">
-  <a class="accent" href="index.html">Home</a>
+  <header>
+    <nav>
+  <ul>
+    <li>
+  <a href="index.html">Home</a>
 </li>
-<li class="main">
-  <a class="accent" href="getting-started.html">Getting Started</a>
+<li>
+  <a href="getting-started.html">Getting Started</a>
 </li>
-<li class="main">
-  <a class="accent" href="templates.html">Templates</a>
+<li>
+  <a href="templates.html">Templates</a>
 </li>
-<li class="main">
-  <a class="accent" href="config-reference.html">Config</a>
+<li>
+  <a href="config-reference.html">Config</a>
 </li>
-<li class="main">
-  <a class="accent" href="live-server.html">Live Server</a>
+<li>
+  <a href="live-server.html">Live Server</a>
 </li>
 
   </ul>
 </nav>
 
+  </header>
   <main>
-    <h1 class="main">Templates</h1>
-<section class="background prose">
+    <h1>Templates</h1>
+<section>
   <h2>How snippets work</h2>
 <p>Every <code>.html</code> file in your templates directory is a snippet. The filename (minus the extension) is the snippet name; so <code>hero.html</code> becomes <code>hero</code>.</p>
 <p>Subdirectories work fine, but snippet names must be unique; <code>foo/card.html</code> and <code>bar/card.html</code> both become <code>card</code>, so watch out for name collisions. The scanner goes 5 levels deep (mostly to avoid accidentally scanning your whole home directory if you pass the wrong path).</p>
@@ -129,5 +131,9 @@
 </section>
 
   </main>
+  <footer>
+    <p>A small static site generator written in C++23.</p>
+    <p>Generated with <a href="https://codeberg.org/hfilowiat/s3g">S3G</a>. Styled with <a href="https://simplecss.org">Simple.css</a>.</p>
+  </footer>
 </body>
 </html>

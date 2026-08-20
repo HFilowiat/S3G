@@ -20,33 +20,35 @@
 <meta property="og:description" content="YAML site config structure, fields, navigation, elements, and lists.">
 <meta property="og:type" content="website">
 
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="simple.css">
 </head>
 <body>
-  <nav class="background">
-  <ul class="main">
-    <li class="main">
-  <a class="accent" href="index.html">Home</a>
+  <header>
+    <nav>
+  <ul>
+    <li>
+  <a href="index.html">Home</a>
 </li>
-<li class="main">
-  <a class="accent" href="getting-started.html">Getting Started</a>
+<li>
+  <a href="getting-started.html">Getting Started</a>
 </li>
-<li class="main">
-  <a class="accent" href="templates.html">Templates</a>
+<li>
+  <a href="templates.html">Templates</a>
 </li>
-<li class="main">
-  <a class="accent" href="config-reference.html">Config</a>
+<li>
+  <a href="config-reference.html">Config</a>
 </li>
-<li class="main">
-  <a class="accent" href="live-server.html">Live Server</a>
+<li>
+  <a href="live-server.html">Live Server</a>
 </li>
 
   </ul>
 </nav>
 
+  </header>
   <main>
-    <h1 class="main">Config Reference</h1>
-<section class="background prose">
+    <h1>Config Reference</h1>
+<section>
   <p>Everything about your site lives in a single YAML file. One thing to keep in mind: all paths are relative to wherever you run s3g from.</p>
 <h2>Site metadata</h2>
 <pre><code class="language-yaml">title: My Site
@@ -133,8 +135,8 @@ openGraph: true
 <h2>Required snippets</h2>
 <p>A few names are reserved and have special meaning:</p>
 <ul>
-<li><strong><code>page</code></strong> is required. It acts as the outer wrapper for every page. Must contain <code>{{items}}</code> and <code>{{navbar}}</code>.</li>
-<li><strong><code>navbar</code></strong> is required if <code>nav</code> has entries. Renders the navigation bar. Must contain <code>{{items}}</code>.</li>
+<li><code>page</code> is required. It acts as the outer wrapper for every page. Must contain <code>{{items}}</code> and <code>{{navbar}}</code>.</li>
+<li><code>navbar</code> is required if <code>nav</code> has entries. Renders the navigation bar. Must contain <code>{{items}}</code>.</li>
 <li><code>link</code> is required if <code>nav</code> has entries. Renders each navigation link with <code>{{text}}</code> and <code>{{href}}</code>.</li>
 </ul>
 <h2>Pages</h2>
@@ -240,11 +242,13 @@ openGraph: true
   text: *tagline
 </code></pre>
 <p>Good for repeated values, but not much else. See the <a href="https://stephenberry.github.io/glaze/yaml/">glaze YAML documentation</a> for parser limitations; it&#39;s not full YAML 1.2</p>
-<h2>Doctor warnings</h2>
-<p>If you run <code>--doctor</code>, it&#39;ll warn you if you enabled <code>jsonLd</code> or <code>openGraph</code> but forgot to add the corresponding placeholders in <code>page.html</code>.</p>
 
 </section>
 
   </main>
+  <footer>
+    <p>A small static site generator written in C++23.</p>
+    <p>Generated with <a href="https://codeberg.org/hfilowiat/s3g">S3G</a>. Styled with <a href="https://simplecss.org">Simple.css</a>.</p>
+  </footer>
 </body>
 </html>
