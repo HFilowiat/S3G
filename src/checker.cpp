@@ -2,24 +2,29 @@
 // Copyright (C) 2026 Fifrok
 
 #include "checker.hpp"
+#include "html_checker.hpp"
 #include "prose.hpp"
 #include "renderer.hpp"
 #include <expected>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
-#include <regex>
 #include <set>
 #include <string>
 #include <vector>
 
-std::vector<LinkCheckResult> checkInternalLinks(const SiteConfig &site) {
-  std::vector<LinkCheckResult> broken;
-  std::set<std::string> pagePaths;
-
+std::set<std::string> buildPagePaths(const SiteConfig &site) {
+  std::set<std::string> paths;
   for (const Page &page : site.pages) {
-    pagePaths.insert(page.path);
+    paths.insert(page.path);
   }
+  return paths;
+}
+
+std::vector<LinkCheckResult>
+checkInternalLinks(const SiteConfig &site,
+                   const std::set<std::string> &pagePaths) {
+  std::vector<LinkCheckResult> broken;
 
   for (const NavLink &link : site.nav) {
     if (!pagePaths.contains(link.href)) {
@@ -83,14 +88,9 @@ void extractLinks(const prose::Node &node, std::string &currentFile,
 } // namespace
 
 std::vector<LinkCheckResult>
-checkProseLinks(const SiteConfig &site,
-                const std::filesystem::path &proseDirectory) {
+checkProseLinks(const std::filesystem::path &proseDirectory,
+                const std::set<std::string> &pagePaths) {
   std::vector<LinkCheckResult> results;
-
-  std::set<std::string> pagePaths;
-  for (const Page &page : site.pages) {
-    pagePaths.insert(page.path);
-  }
 
   std::error_code ec;
   for (const std::filesystem::directory_entry &entry :
@@ -122,64 +122,6 @@ checkProseLinks(const SiteConfig &site,
   return broken;
 }
 
-// doctor
-
-namespace {
-
-std::vector<std::string> checkHeadingHierarchy(const std::string &html,
-                                               const std::string &pagePath) {
-  std::vector<std::string> issues;
-  static const std::regex headingRegex("<h([1-6])");
-  std::sregex_iterator begin =
-      std::sregex_iterator(html.begin(), html.end(), headingRegex);
-  std::sregex_iterator end = std::sregex_iterator();
-
-  int lastLevel = 0;
-  for (std::sregex_iterator it = begin; it != end; ++it) {
-    int level = std::stoi((*it)[1].str());
-    if (lastLevel > 0 && level > lastLevel + 1) {
-      issues.push_back(pagePath + ": heading level skipped (h" +
-                       std::to_string(lastLevel) + " h" +
-                       std::to_string(level) + ")");
-    }
-    lastLevel = level;
-  }
-  return issues;
-}
-
-std::vector<std::string> checkMissingAlt(const std::string &html,
-                                         const std::string &pagePath) {
-  std::vector<std::string> issues;
-  static const std::regex imgRegex("<img\\s[^>]*>");
-  auto begin = std::sregex_iterator(html.begin(), html.end(), imgRegex);
-  auto end = std::sregex_iterator();
-
-  for (auto it = begin; it != end; ++it) {
-    std::string tag = (*it)[0].str();
-    if (tag.find("alt=") == std::string::npos) {
-      issues.push_back(pagePath + ": image missing alt attribute");
-    }
-  }
-
-  return issues;
-}
-
-std::vector<std::string> checkEmptyLinks(const std::string &html,
-                                         const std::string &pagePath) {
-  std::vector<std::string> issues;
-  static const std::regex linkRegex("<a\\s[^>]*>\\s*</a>");
-  auto begin = std::sregex_iterator(html.begin(), html.end(), linkRegex);
-  auto end = std::sregex_iterator();
-
-  for (auto it = begin; it != end; ++it) {
-    issues.push_back(pagePath + ": empty link text");
-  }
-
-  return issues;
-}
-
-} // namespace
-
 /// @brief Runs a full site audit: renders pages, checks; links, metadata, and
 /// basic accesibility.
 /// @param site Parsed site config
@@ -205,9 +147,10 @@ runDoctor(const SiteConfig &site,
     return std::unexpected("render failed: " + rendered.error());
   }
 
-  report.brokenLinks = checkInternalLinks(site);
+  const std::set<std::string> pagePaths = buildPagePaths(site);
+  report.brokenLinks = checkInternalLinks(site, pagePaths);
   const std::vector<LinkCheckResult> proseLinks =
-      checkProseLinks(site, proseDirectory);
+      checkProseLinks(proseDirectory, pagePaths);
   report.brokenLinks.insert(report.brokenLinks.end(), proseLinks.begin(),
                             proseLinks.end());
   report.metadataWarnings = checkMetadata(site);
@@ -226,13 +169,18 @@ runDoctor(const SiteConfig &site,
 
     if (site.jsonLd && tplContent.find("{{jsonLd}}") == std::string::npos) {
       report.accessibilityIssues.push_back(
-          "page template missing {{jsonLd}} placeholder but jsonLd is enabled");
+          {tplPath.string(), 0, 0, "template-placeholder",
+           IssueSeverity::Warning,
+           "page template missing {{jsonLd}} placeholder but jsonLd is "
+           "enabled"});
     }
     if (site.openGraph &&
         tplContent.find("{{openGraph}}") == std::string::npos) {
       report.accessibilityIssues.push_back(
-          "page template missing {{openGraph}} placeholder but openGraph is "
-          "enabled");
+          {tplPath.string(), 0, 0, "template-placeholder",
+           IssueSeverity::Warning,
+           "page template missing {{openGraph}} placeholder but openGraph is "
+           "enabled"});
     }
     break;
   }
@@ -245,16 +193,9 @@ runDoctor(const SiteConfig &site,
     }
     const std::string html(std::istreambuf_iterator<char>(stream), {});
 
-    auto headings = checkHeadingHierarchy(html, page.path);
-    auto altIssues = checkMissingAlt(html, page.path);
-    auto linkIssues = checkEmptyLinks(html, page.path);
-
+    auto a11yIssues = checkAccessibility(html, page.path);
     report.accessibilityIssues.insert(report.accessibilityIssues.end(),
-                                      headings.begin(), headings.end());
-    report.accessibilityIssues.insert(report.accessibilityIssues.end(),
-                                      altIssues.begin(), altIssues.end());
-    report.accessibilityIssues.insert(report.accessibilityIssues.end(),
-                                      linkIssues.begin(), linkIssues.end());
+                                      a11yIssues.begin(), a11yIssues.end());
   }
 
   std::error_code ec;
