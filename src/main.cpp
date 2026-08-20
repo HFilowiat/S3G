@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (C) 2026 Fifrok
-#include "CLI.hpp"
+#include "cli.hpp"
 #include "checker.hpp"
 #include "renderer.hpp"
 #include "scanner.hpp"
