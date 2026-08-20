@@ -3,6 +3,7 @@
 #include "renderer.hpp"
 #include "escape.hpp"
 #include "prose.hpp"
+#include "seo.hpp"
 #include "template.hpp"
 #include <expected>
 #include <filesystem>
@@ -19,24 +20,21 @@ namespace {
 
 /// @brief Reads and compiles snippet templates keyed by filename
 /// @param htmlTemplates Full paths to the .html templates.
-/// @param snippets Compiled snippets to fill in
-/// @param error Set to a description of the problem on fail.
-/// @return true on success, false on fail.
-bool loadSnippets(const std::vector<std::filesystem::path> &htmlTemplates,
-                  std::map<std::string, std::vector<tpl::Node>> &snippets,
-                  std::string &error) {
+/// @return Compiled snippets, or the failure reason.
+std::expected<std::map<std::string, std::vector<tpl::Node>>, std::string>
+loadSnippets(const std::vector<std::filesystem::path> &htmlTemplates) {
+  std::map<std::string, std::vector<tpl::Node>> snippets;
   for (const std::filesystem::path &file : htmlTemplates) {
     const std::string name = file.stem().string();
 
     if (snippets.contains(name)) {
-      error = "duplicate snippet name '" + name + "' in " + file.string();
-      return false;
+      return std::unexpected("duplicate snippet name '" + name + "' in " +
+                             file.string());
     }
 
     std::ifstream stream(file);
     if (!stream) {
-      error = "can't open snippet '" + name + "'";
-      return false;
+      return std::unexpected("can't open snippet '" + name + "'");
     }
 
     const std::string contents(std::istreambuf_iterator<char>(stream), {});
@@ -47,15 +45,14 @@ bool loadSnippets(const std::vector<std::filesystem::path> &htmlTemplates,
       const auto [line, col] =
           tpl::offsetToLineCol(contents, parsed.error().byteOffset);
 
-      error = name + ":" + std::to_string(line) + ":" + std::to_string(col) +
-              ": " + parsed.error().message;
-
-      return false;
+      return std::unexpected(name + ":" + std::to_string(line) + ":" +
+                             std::to_string(col) + ": " +
+                             parsed.error().message);
     }
 
     snippets[name] = *parsed;
   }
-  return true;
+  return snippets;
 }
 
 ///@brief Builds a template frame for an element, including nested items
@@ -99,8 +96,11 @@ buildElementFrame(const Element &element, tpl::Frame &out,
     const std::filesystem::path proseDirectoryCanonical =
         std::filesystem::weakly_canonical(proseDirectory);
 
-    if (prosePathCanonical.string().find(proseDirectoryCanonical.string()) !=
-        0) {
+    const std::string proseDirStr = proseDirectoryCanonical.string();
+    const std::string prosePathStr = prosePathCanonical.string();
+    if (!prosePathStr.starts_with(proseDirStr) ||
+        (prosePathStr.size() > proseDirStr.size() &&
+         prosePathStr[proseDirStr.size()] != '/')) {
       return std::unexpected("prose path '" + *element.from +
                              "' escapes --prose directory");
     }
@@ -120,35 +120,31 @@ buildElementFrame(const Element &element, tpl::Frame &out,
 ///@brief Writes a rendered page to file system, creating parent directories
 ///@param path Destination path
 ///@param content File contents
-///@param error Set to a description of the problem on fail
-///@return true on success, false on failure
-bool writeFile(const std::filesystem::path &path, const std::string &content,
-               std::string &error) {
+///@return void on success, or the failure reason
+std::expected<void, std::string>
+writeFile(const std::filesystem::path &path, const std::string &content) {
   const std::filesystem::path parent = path.parent_path();
 
   if (!parent.empty()) {
     std::error_code ec;
     std::filesystem::create_directories(parent, ec);
     if (ec) {
-      error =
-          "can't create directory for " + path.string() + ": " + ec.message();
-      return false;
+      return std::unexpected("can't create directory for " + path.string() +
+                             ": " + ec.message());
     }
   }
 
   std::ofstream stream(path);
   if (!stream) {
-    error = "can't open " + path.string() + " for writing";
-    return false;
+    return std::unexpected("can't open " + path.string() + " for writing");
   }
 
   stream << content;
   if (!stream) {
-    error = "failed writing " + path.string();
-    return false;
+    return std::unexpected("failed writing " + path.string());
   }
 
-  return true;
+  return {};
 }
 
 } // namespace
@@ -165,12 +161,14 @@ generateSite(const SiteConfig &site,
              const std::vector<std::filesystem::path> &htmlTemplates,
              const std::filesystem::path &outputDirectory,
              const std::filesystem::path &proseDirectory, bool writeOutput) {
-  std::map<std::string, std::vector<tpl::Node>> snippets;
-  std::string error;
-
-  if (!loadSnippets(htmlTemplates, snippets, error)) {
-    return std::unexpected("failed to load snippets: " + error);
+  std::expected<std::map<std::string, std::vector<tpl::Node>>, std::string>
+      snippetsResult = loadSnippets(htmlTemplates);
+  if (!snippetsResult) {
+    return std::unexpected("failed to load snippets: " +
+                           snippetsResult.error());
   }
+  std::map<std::string, std::vector<tpl::Node>> snippets =
+      std::move(*snippetsResult);
 
   if (writeOutput) {
     std::error_code ec;
@@ -197,18 +195,17 @@ generateSite(const SiteConfig &site,
     seenPaths.insert(page.path);
   }
 
+  tpl::Frame navbarFrame;
+  navbarFrame.snippet = "navbar";
+  for (const NavLink &link : site.nav) {
+    tpl::Frame linkFrame;
+    linkFrame.snippet = "link";
+    linkFrame.values["href"] = link.href;
+    linkFrame.values["text"] = link.text;
+    navbarFrame.children.push_back(std::move(linkFrame));
+  }
+
   for (const Page &page : site.pages) {
-    tpl::Frame navbarFrame;
-    navbarFrame.snippet = "navbar";
-
-    for (const NavLink &link : site.nav) {
-      tpl::Frame linkFrame;
-      linkFrame.snippet = "link";
-      linkFrame.values["href"] = link.href;
-      linkFrame.values["text"] = link.text;
-      navbarFrame.children.push_back(std::move(linkFrame));
-    }
-
     tpl::Frame pageFrame;
     pageFrame.snippet = "page";
     pageFrame.values["siteTitle"] = site.title;
@@ -249,8 +246,11 @@ generateSite(const SiteConfig &site,
     }
 
     if (writeOutput) {
-      if (!writeFile(outputDirectory / page.path, rendered, error)) {
-        return std::unexpected("Failed to write " + page.path + ": " + error);
+      const std::expected<void, std::string> writeResult =
+          writeFile(outputDirectory / page.path, rendered);
+      if (!writeResult) {
+        return std::unexpected("Failed to write " + page.path + ": " +
+                               writeResult.error());
       }
     }
   }
