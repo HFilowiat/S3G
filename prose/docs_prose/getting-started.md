@@ -86,7 +86,7 @@ s3g --templates ./templates --input config.yaml --output ./site
 
 Open `site/index.html` in your browser.
 
-Any CSS, images, or other static files go in `./static` by default, they get copied as-is into the output. You don't need to worry about them unless you want custom assets, or to make your own theme (you should, I'm not a designer).
+Any CSS, images, or other static files go in `./static` by default, they get copied as-is into the output. You don't need to worry about them unless you want custom assets, or to make your own theme (you should, I'm not a good designer).
 
 ## CLI options
 
@@ -98,6 +98,31 @@ Any CSS, images, or other static files go in `./static` by default, they get cop
 | `--static`, `-s` | `./static` | Directory copied verbatim into output. |
 | `--prose` | `./prose` | Directory containing prose content files (`.md`, `.txt`). |
 | `--check` | off | Validate the site (templates, config, links, metadata) without writing output. I'd recommend running this before deploying. |
-| `--doctor` | off | Full site audit: renders pages to a temp directory and checks accessibility. Goes further than `--check`. |
+| `--doctor` | off | Full site audit: renders pages to a temp directory and checks basic accessibility. Goes further than `--check`. |
 | `--quiet` | off | Suppress progress output (errors and warnings still print to stderr). Made for using s3g in a script. |
 | `--version` | - | Print version and exit. |
+
+### What `--doctor` checks
+
+The doctor mode renders the site to a temp directory, then runs three passes:
+
+- Link checking; verifies every nav link and element value ending in `.html` points to a defined page. Also checks links inside prose files (markdown `[text](url)` links).
+
+- Metadata warnings; warns when a page is missing `description` or `date`.
+
+- Accessibility audit; parses each rendered page with lexbor and checks:
+
+| Rule | Severity | What it catches |
+|------|----------|-----------------|
+| `html-lang` | error | `<html>` missing `lang` attribute |
+| `heading-hierarchy` | warning | Skipped heading levels (e.g. h1 → h3) |
+| `img-alt` | error | `<img>` missing `alt` attribute |
+| `empty-link` | warning | `<a>` with no visible text content |
+| `missing-title` | error | Document missing `<title>` |
+| `viewport-scaling` | error | Viewport disables user scaling |
+| `input-label` | warning | `<input>` without associated `<label>` |
+| `duplicate-id` | error | Duplicate `id` attributes on a page |
+
+It also warns if `page.html` is missing `{{jsonLd}}` or `{{openGraph}}` placeholders when those features are enabled in config.
+
+`--doctor` exits with a non-zero code when link errors or accessibility errors are found, so it may be used in CI pipelines.

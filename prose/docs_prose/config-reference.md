@@ -26,6 +26,8 @@ openGraph: true
 
 I'd recommend enabling both if you care about SEO. They won't hurt anything if you don't need them, but they will help search engines understand your pages.
 
+If you enable `jsonLd` or `openGraph`, make sure `page.html` contains the corresponding `{{jsonLd}}` or `{{openGraph}}` placeholders. Running `--doctor` will warn you if they're missing.
+
 ## Navigation
 
 ```yaml
@@ -49,8 +51,8 @@ Navigation is rendered by the `{{navbar}}` slot in `page.html`.
 
 A few names are reserved and have special meaning:
 
-- **`page`** is required. It acts as the outer wrapper for every page. Must contain `{{items}}` and `{{navbar}}`.
-- **`navbar`** is required if `nav` has entries. Renders the navigation bar. Must contain `{{items}}`.
+- `page` is required. It acts as the outer wrapper for every page. Must contain `{{items}}` and `{{navbar}}`.
+- `navbar` is required if `nav` has entries. Renders the navigation bar. Must contain `{{items}}`.
 - `link` is required if `nav` has entries. Renders each navigation link with `{{text}}` and `{{href}}`.
 
 ## Pages
@@ -122,7 +124,3 @@ The config is real YAML, so anchors and aliases work:
 ```
 
 Good for repeated values, but not much else. See the [glaze YAML documentation](https://stephenberry.github.io/glaze/yaml/) for parser limitations; it's not full YAML 1.2
-
-## Doctor warnings
-
-If you run `--doctor`, it'll warn you if you enabled `jsonLd` or `openGraph` but forgot to add the corresponding placeholders in `page.html`.

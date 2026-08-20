@@ -177,6 +177,64 @@ pages:
 </tr>
 </tbody>
 </table>
+<h3>What <code>--doctor</code> checks</h3>
+<p>The doctor mode renders the site to a temp directory, then runs three passes:</p>
+<p><strong>Link checking</strong> — verifies every nav link and element value ending in <code>.html</code> points to a defined page. Also checks links inside prose files (markdown <code>[text](url)</code> links).</p>
+<p><strong>Metadata warnings</strong> — warns when a page is missing <code>description</code> or <code>date</code>.</p>
+<p><strong>Accessibility audit</strong> — parses each rendered page with lexbor and checks:</p>
+<table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Severity</th>
+<th>What it catches</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>html-lang</code></td>
+<td>error</td>
+<td><code>&lt;html&gt;</code> missing <code>lang</code> attribute</td>
+</tr>
+<tr>
+<td><code>heading-hierarchy</code></td>
+<td>warning</td>
+<td>Skipped heading levels (e.g. h1 → h3)</td>
+</tr>
+<tr>
+<td><code>img-alt</code></td>
+<td>error</td>
+<td><code>&lt;img&gt;</code> missing <code>alt</code> attribute</td>
+</tr>
+<tr>
+<td><code>empty-link</code></td>
+<td>warning</td>
+<td><code>&lt;a&gt;</code> with no visible text content</td>
+</tr>
+<tr>
+<td><code>missing-title</code></td>
+<td>error</td>
+<td>Document missing <code>&lt;title&gt;</code></td>
+</tr>
+<tr>
+<td><code>viewport-scaling</code></td>
+<td>error</td>
+<td>Viewport disables user scaling</td>
+</tr>
+<tr>
+<td><code>input-label</code></td>
+<td>warning</td>
+<td><code>&lt;input&gt;</code> without associated <code>&lt;label&gt;</code></td>
+</tr>
+<tr>
+<td><code>duplicate-id</code></td>
+<td>error</td>
+<td>Duplicate <code>id</code> attributes on a page</td>
+</tr>
+</tbody>
+</table>
+<p>It also warns if <code>page.html</code> is missing <code>{{jsonLd}}</code> or <code>{{openGraph}}</code> placeholders when those features are enabled in config.</p>
+<p><code>--doctor</code> exits with a non-zero code when link errors or accessibility errors are found, so it can be used in CI pipelines.</p>
 
 </section>
 

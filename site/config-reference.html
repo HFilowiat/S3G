@@ -99,6 +99,7 @@ openGraph: true
 </tbody>
 </table>
 <p>I&#39;d recommend enabling both if you care about SEO. They won&#39;t hurt anything if you don&#39;t need them, but they will help search engines understand your pages.</p>
+<p>If you enable <code>jsonLd</code> or <code>openGraph</code>, make sure <code>page.html</code> contains the corresponding <code>{{jsonLd}}</code> or <code>{{openGraph}}</code> placeholders. Running <code>--doctor</code> will warn you if they&#39;re missing.</p>
 <h2>Navigation</h2>
 <pre><code class="language-yaml">nav:
   - text: Home

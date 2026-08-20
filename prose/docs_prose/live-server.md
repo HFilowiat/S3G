@@ -1,4 +1,4 @@
-If you wish to have a live preview, you may use a file watcher that rebuilds on changes and a local HTTP server. All of the bellow approaches have their own drawbacks, and are probably worse than a built-in `--serve` but that isn't in the scope of this project at the moment.
+If you wish to have a live preview, you may use a file watcher that rebuilds on changes and a local HTTP server. All of the below approaches have their own drawbacks, and are probably worse than a built-in `--serve` but that isn't in the scope of this project at the moment.
 
 ## Auto-reload
 
@@ -8,7 +8,7 @@ All of these solutions use [watchexec](https://watchexec.github.io/) as the file
 
 [browser-sync](https://browsersync.io/) is a tool for "Keeping multiple browsers & devices in sync when building websites"
 
-For our purpose it: watches the output files, serves the site, and auto-reloads the browser. I didn't reasearch any of the other features. 
+For our purpose it: watches the output files, serves the site, and auto-reloads the browser. I didn't research any of the other features. 
 
 Terminal 1: watch for changes in the site config and rebuild:
 
@@ -46,14 +46,14 @@ Requires Rust (`cargo install live-server`). If you don't have Rust installed, b
 
 ## Manual refresh
 
-The approaches bellow rebuild on save but require manual browser refresh, on the other hand you might already have some of these tools installed. You can still have basic auto-reload with these, using some browser exensions, but it's a worse user experience then the above methods. Example extensions: 
+The approaches below rebuild on save but require manual browser refresh, on the other hand you might already have some of these tools installed. You can still have basic auto-reload with these, using some browser extensions, but it's a worse user experience then the above methods. Example extensions: 
 
 - Chromium based: [Auto Refresh Page Reload](https://chromewebstore.google.com/detail/auto-refresh-page-reload/lkhdihmnnmnmpibnadlgjfmalbaoenem)
 - Firefox: [Auto Refresh Plus](https://addons.mozilla.org/en-US/firefox/addon/auto-refresh-url/)
 
 ### Caddy
 
- [Caddy](https://caddyserver.com/) serves files over HTTP and much more. This is certinaly overkill for this purpose, but it works.
+ [Caddy](https://caddyserver.com/) serves files over HTTP and much more. This is certainly overkill for this purpose, but it works.
 
 Terminal 1: watch for changes and rebuild:
 

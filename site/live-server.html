@@ -47,12 +47,12 @@
   <main>
     <h1 class="main">Live Server</h1>
 <section class="background prose">
-  <p>If you wish to have a live preview, you may use a file watcher that rebuilds on changes and a local HTTP server. All of the bellow approaches have their own drawbacks, and are probably worse than a built-in <code>--serve</code> but that isn&#39;t in the scope of this project at the moment.</p>
+  <p>If you wish to have a live preview, you may use a file watcher that rebuilds on changes and a local HTTP server. All of the below approaches have their own drawbacks, and are probably worse than a built-in <code>--serve</code> but that isn&#39;t in the scope of this project at the moment.</p>
 <h2>Auto-reload</h2>
 <p>All of these solutions use <a href="https://watchexec.github.io/">watchexec</a> as the file watcher for the site configuration files (<code>config.yaml</code>, <code>./templates</code>, <code>./static</code> and <code>./prose</code>), any other file watcher will work just as well. Any other HTTP servers will also work just as well as the ones listed, this is just a list of examples.</p>
 <h3>browser-sync</h3>
 <p><a href="https://browsersync.io/">browser-sync</a> is a tool for &quot;Keeping multiple browsers &amp; devices in sync when building websites&quot;</p>
-<p>For our purpose it: watches the output files, serves the site, and auto-reloads the browser. I didn&#39;t reasearch any of the other features.</p>
+<p>For our purpose it: watches the output files, serves the site, and auto-reloads the browser. I didn&#39;t research any of the other features.</p>
 <p>Terminal 1: watch for changes in the site config and rebuild:</p>
 <pre><code class="language-bash">watchexec -w templates/ -w config.yaml -w prose/ -w static/ \
   -- s3g --templates ./templates --input config.yaml --output ./site --prose ./prose
@@ -72,13 +72,13 @@
 </code></pre>
 <p>Requires Rust (<code>cargo install live-server</code>). If you don&#39;t have Rust installed, browser-sync (uses <code>npm</code>) might be the easier option.</p>
 <h2>Manual refresh</h2>
-<p>The approaches bellow rebuild on save but require manual browser refresh, on the other hand you might already have some of these tools installed. You can still have basic auto-reload with these, using some browser exensions, but it&#39;s a worse user experience then the above methods. Example extensions:</p>
+<p>The approaches below rebuild on save but require manual browser refresh, on the other hand you might already have some of these tools installed. You can still have basic auto-reload with these, using some browser extensions, but it&#39;s a worse user experience then the above methods. Example extensions:</p>
 <ul>
 <li>Chromium based: <a href="https://chromewebstore.google.com/detail/auto-refresh-page-reload/lkhdihmnnmnmpibnadlgjfmalbaoenem">Auto Refresh Page Reload</a></li>
 <li>Firefox: <a href="https://addons.mozilla.org/en-US/firefox/addon/auto-refresh-url/">Auto Refresh Plus</a></li>
 </ul>
 <h3>Caddy</h3>
-<p><a href="https://caddyserver.com/">Caddy</a> serves files over HTTP and much more. This is certinaly overkill for this purpose, but it works.</p>
+<p><a href="https://caddyserver.com/">Caddy</a> serves files over HTTP and much more. This is certainly overkill for this purpose, but it works.</p>
 <p>Terminal 1: watch for changes and rebuild:</p>
 <pre><code class="language-bash">watchexec -w templates/ -w config.yaml -w prose/ -w static/ \
   -- s3g --templates ./templates --input config.yaml --output ./site --prose ./prose
