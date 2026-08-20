@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fifrok
 #pragma once
 
+#include <cstddef>
 #include <map>
 #include <optional>
 #include <string>
@@ -40,4 +41,35 @@ struct SiteConfig {
   std::vector<Page> pages;
   bool jsonLd{false};
   bool openGraph{false};
+};
+
+struct LinkCheckResult {
+  std::string sourcePage;
+  std::string linkTarget;
+};
+
+struct MetadataWarning {
+  std::string page;
+  std::string field;
+  std::string message;
+};
+
+enum class IssueSeverity { Error, Warning, Info };
+
+struct DoctorIssue {
+  std::string file;
+  size_t line{0};
+  size_t column{0};
+  std::string rule;
+  IssueSeverity severity{IssueSeverity::Warning};
+  std::string message;
+};
+
+struct DoctorReport {
+  std::vector<LinkCheckResult> brokenLinks;
+  std::vector<MetadataWarning> metadataWarnings;
+  std::vector<DoctorIssue> accessibilityIssues;
+  int linkErrorCount{0};
+  int metadataWarningCount{0};
+  int accessibilityErrorCount{0};
 };
