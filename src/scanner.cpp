@@ -40,7 +40,9 @@ findHtmlFiles(const std::filesystem::path &templatesDirectory) {
       directoryIterator.disable_recursion_pending();
     }
     const std::filesystem::directory_entry &entry = *directoryIterator;
-    if (entry.is_regular_file() && entry.path().extension() == ".html") {
+    std::error_code fileEc;
+    if (entry.is_regular_file(fileEc) && !fileEc &&
+        entry.path().extension() == ".html") {
       htmlFiles.push_back(entry.path());
     }
   }

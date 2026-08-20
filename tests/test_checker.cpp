@@ -6,6 +6,7 @@
 #include "site.hpp"
 #include <doctest/doctest.h>
 #include <filesystem>
+#include <set>
 #include <vector>
 
 TEST_CASE("checkInternalLinks detects broken nav link") {
@@ -19,7 +20,11 @@ TEST_CASE("checkInternalLinks detects broken nav link") {
   page.title = "Home";
   site.pages.push_back(page);
 
-  auto broken = checkInternalLinks(site);
+  std::set<std::string> pagePaths;
+  for (const Page &p : site.pages) {
+    pagePaths.insert(p.path);
+  }
+  auto broken = checkInternalLinks(site, pagePaths);
   REQUIRE(broken.size() == 1);
   CHECK(broken[0].sourcePage == "nav");
   CHECK(broken[0].linkTarget == "about.html");
@@ -35,7 +40,11 @@ TEST_CASE("checkInternalLinks passes on valid nav links") {
   page.title = "Home";
   site.pages.push_back(page);
 
-  CHECK(checkInternalLinks(site).empty());
+  std::set<std::string> pagePaths;
+  for (const Page &p : site.pages) {
+    pagePaths.insert(p.path);
+  }
+  CHECK(checkInternalLinks(site, pagePaths).empty());
 }
 
 TEST_CASE("checkInternalLinks detects broken element link") {
@@ -53,7 +62,11 @@ TEST_CASE("checkInternalLinks detects broken element link") {
 
   site.pages.push_back(page);
 
-  auto broken = checkInternalLinks(site);
+  std::set<std::string> pagePaths;
+  for (const Page &p : site.pages) {
+    pagePaths.insert(p.path);
+  }
+  auto broken = checkInternalLinks(site, pagePaths);
   REQUIRE(broken.size() == 1);
   CHECK(broken[0].sourcePage == "index.html");
   CHECK(broken[0].linkTarget == "missing.html");
@@ -74,7 +87,11 @@ TEST_CASE("checkInternalLinks ignores external links") {
 
   site.pages.push_back(page);
 
-  CHECK(checkInternalLinks(site).empty());
+  std::set<std::string> pagePaths;
+  for (const Page &p : site.pages) {
+    pagePaths.insert(p.path);
+  }
+  CHECK(checkInternalLinks(site, pagePaths).empty());
 }
 
 TEST_CASE("checkMetadata warns on missing description and date") {

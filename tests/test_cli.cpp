@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (C) 2026 Fifrok
 
-#include "CLI.hpp"
+#include "cli.hpp"
 #include "TestDir.hpp"
 #include <doctest/doctest.h>
 #include <expected>

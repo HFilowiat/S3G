@@ -10,6 +10,7 @@
 #include <expected>
 #include <filesystem>
 #include <print>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -63,6 +64,7 @@ int main(int argc, char *argv[]) {
   }
 
   if (htmlTemplates->empty()) {
+    std::println(stderr, "no HTML templates found in {}", templatesPath);
     return EXIT_FAILURE;
   }
 
@@ -108,7 +110,8 @@ int main(int argc, char *argv[]) {
 
       if (!report->accessibilityIssues.empty()) {
         std::println("");
-        std::println("accessibility:");
+        std::println("  {} accessibility issues",
+                     report->accessibilityIssues.size());
       }
     }
 
@@ -122,11 +125,25 @@ int main(int argc, char *argv[]) {
     }
 
     for (const auto &issue : report->accessibilityIssues) {
-      std::println(stderr, "    {}", issue);
+      std::string severity;
+      switch (issue.severity) {
+        case IssueSeverity::Error:   severity = "error";   break;
+        case IssueSeverity::Warning: severity = "warning"; break;
+        case IssueSeverity::Info:    severity = "info";    break;
+      }
+      std::string location = issue.file;
+      if (issue.line > 0) {
+        location += ":" + std::to_string(issue.line);
+        if (issue.column > 0) {
+          location += ":" + std::to_string(issue.column);
+        }
+      }
+      std::println(stderr, "    {} [{}] {}: {}", location, issue.rule,
+                   severity, issue.message);
     }
 
     std::println("");
-    std::println("{} link error(s), {} warning(s), {} accessibility error(s)",
+    std::println("{} link error(s), {} warning(s), {} issue(s)",
                  report->linkErrorCount, report->metadataWarningCount,
                  report->accessibilityErrorCount);
 
@@ -145,9 +162,11 @@ int main(int argc, char *argv[]) {
     return EXIT_FAILURE;
   }
 
-  const std::vector<LinkCheckResult> brokenLinks = checkInternalLinks(*site);
+  const std::set<std::string> pagePaths = buildPagePaths(*site);
+  const std::vector<LinkCheckResult> brokenLinks =
+      checkInternalLinks(*site, pagePaths);
   const std::vector<LinkCheckResult> proseBrokenLinks =
-      checkProseLinks(*site, options.proseDir);
+      checkProseLinks(options.proseDir, pagePaths);
   std::vector<LinkCheckResult> allBrokenLinks = brokenLinks;
   allBrokenLinks.insert(allBrokenLinks.end(), proseBrokenLinks.begin(),
                         proseBrokenLinks.end());

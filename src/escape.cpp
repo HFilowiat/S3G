@@ -3,6 +3,7 @@
 #include "escape.hpp"
 
 void escapeHtml(const std::string &in, std::string &out) {
+  out.reserve(out.size() + in.size());
   for (const char c : in) {
     switch (c) {
     case '&':
@@ -28,6 +29,7 @@ void escapeHtml(const std::string &in, std::string &out) {
 }
 
 void escapeHtmlAttr(const std::string &in, std::string &out) {
+  out.reserve(out.size() + in.size());
   for (const char c : in) {
     switch (c) {
     case '&':
@@ -80,24 +82,6 @@ std::string jsonEscape(const std::string &input) {
 std::string htmlAttrEscape(const std::string &input) {
   std::string out;
   out.reserve(input.size());
-  for (const char c : input) {
-    switch (c) {
-    case '&':
-      out += "&amp;";
-      break;
-    case '"':
-      out += "&quot;";
-      break;
-    case '<':
-      out += "&lt;";
-      break;
-    case '>':
-      out += "&gt;";
-      break;
-    default:
-      out += c;
-      break;
-    }
-  }
+  escapeHtmlAttr(input, out);
   return out;
 }

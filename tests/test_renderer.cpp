@@ -3,6 +3,7 @@
 
 #include "TestDir.hpp"
 #include "renderer.hpp"
+#include "seo.hpp"
 #include "site.hpp"
 #include <doctest/doctest.h>
 #include <filesystem>

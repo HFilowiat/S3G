@@ -24,6 +24,31 @@ bool isScalar(const glz::generic &value) {
   return value.is_string() || value.is_boolean() || value.is_number();
 }
 
+/// @brief Validates that a path is relative, non-empty, and contains no
+/// directory traversal.
+/// @param path Path to validate.
+/// @param fieldName Name of the field for error messages.
+/// @param error Set to a description of the problem on failure.
+/// @return true on success, false on failure.
+bool validateRelativePath(const std::filesystem::path &path,
+                          const std::string &fieldName, std::string &error) {
+  if (path.empty()) {
+    error = fieldName + " must not be empty";
+    return false;
+  }
+  if (path.is_absolute()) {
+    error = fieldName + " must be relative";
+    return false;
+  }
+  for (const std::filesystem::path &component : path) {
+    if (component == "..") {
+      error = fieldName + " must not contain '..'";
+      return false;
+    }
+  }
+  return true;
+}
+
 /// @brief Formats a floating point value to a shorter string
 /// representation follows 1.0 -> "1", 0.25 -> "0.25", 1e20 -> "1e+20"
 /// @param number Value to convert.
@@ -186,17 +211,8 @@ bool convertElement(const glz::generic &node, Element &out,
       }
 
       std::string fromPath = value.get<std::string>();
-      const std::filesystem::path pathCheck{fromPath};
-      if (pathCheck.is_absolute()) {
-        error = "element 'from' path must be relative";
+      if (!validateRelativePath(fromPath, "element 'from' path", error)) {
         return false;
-      }
-
-      for (const std::filesystem::path &component : pathCheck) {
-        if (component == "..") {
-          error = "element 'from' path must not contain '..'";
-          return false;
-        }
       }
       out.from = std::move(fromPath);
       continue;
@@ -256,23 +272,8 @@ bool convertPage(const glz::generic &node, Page &out, std::string &error) {
 
   out.path = object.at("path").get<std::string>();
 
-  const std::filesystem::path pagePath{out.path};
-
-  if (pagePath.empty()) {
-    error = "page path must not be empty";
+  if (!validateRelativePath(out.path, "page path", error)) {
     return false;
-  }
-
-  if (pagePath.is_absolute()) {
-    error = "page path must be relative";
-    return false;
-  }
-
-  for (const std::filesystem::path &component : pagePath) {
-    if (component == "..") {
-      error = "page path must not contain '..'";
-      return false;
-    }
   }
 
   if (!object.contains("title") || !object.at("title").is_string()) {
