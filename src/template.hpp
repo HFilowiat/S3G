@@ -32,7 +32,7 @@ struct ParseError {
   size_t byteOffset = 0;
 };
 
-/// @brief Converts a byte offset to line and columnd
+/// @brief Converts a byte offset to line and column
 /// @param text Source text
 /// @param offset Byte offset into text
 /// @return {line, column}

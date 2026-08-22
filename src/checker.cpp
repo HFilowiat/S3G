@@ -32,11 +32,7 @@ checkInternalLinks(const SiteConfig &site,
     }
   }
 
-  // Check element values that look like internal links
-  // NOTE: Nested loop in a nested loop... Should still be good enough for what
-  // this project is meant to do but:
-  // TODO:: find a way to check for links that doesn't involve a double nested
-  // loop
+  // Check element values that look like internal links.
   for (const Page &page : site.pages) {
     for (const Element &element : page.elements) {
       for (const auto &[key, value] : element.values) {
@@ -122,8 +118,8 @@ checkProseLinks(const std::filesystem::path &proseDirectory,
   return broken;
 }
 
-/// @brief Runs a full site audit: renders pages, checks; links, metadata, and
-/// basic accesibility.
+/// @brief Runs a full site audit: renders pages, checks links, metadata, and
+/// basic accessibility.
 /// @param site Parsed site config
 /// @param htmlTemplates Full paths to the .html snippet templates
 /// @param outputDirectory Root output output directory (temp directory created

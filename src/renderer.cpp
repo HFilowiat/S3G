@@ -55,7 +55,7 @@ loadSnippets(const std::vector<std::filesystem::path> &htmlTemplates) {
   return snippets;
 }
 
-///@brief Builds a template frame for an element, including nested items
+/// @brief Builds a template frame for an element, including nested items
 ///@param element Element to convert
 ///@param out Frame to fill in
 std::expected<void, std::string>
@@ -117,7 +117,7 @@ buildElementFrame(const Element &element, tpl::Frame &out,
   return {};
 }
 
-///@brief Writes a rendered page to file system, creating parent directories
+/// @brief Writes a rendered page to file system, creating parent directories
 ///@param path Destination path
 ///@param content File contents
 ///@return void on success, or the failure reason

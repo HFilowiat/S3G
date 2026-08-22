@@ -50,9 +50,9 @@ bool validateRelativePath(const std::filesystem::path &path,
 }
 
 /// @brief Formats a floating point value to a shorter string
-/// representation follows 1.0 -> "1", 0.25 -> "0.25", 1e20 -> "1e+20"
+/// representation: 1.0 -> "1", 0.25 -> "0.25", 1e20 -> "1e+20"
 /// @param number Value to convert.
-/// @return The shortes representation, or std::to_string on formatting error.
+/// @return The shortest representation, or std::to_string on formatting error.
 std::string numberToString(double number) {
   std::array<char, 64> buffer{};
   const std::to_chars_result result =
@@ -77,11 +77,11 @@ std::string scalarToString(const glz::generic &value) {
   return numberToString(value.get<double>());
 }
 
-///@brief Converts a YAML list entry into an Element
-///@param node YAML node expected to be a mapping
-///@param out ListEntry to fill in.
-///@param error Set to a description of the problem on failure
-///@return true on succes, false on failure
+/// @brief Converts a YAML list entry into a ListEntry.
+/// @param node YAML node expected to be a mapping
+/// @param out ListEntry to fill in.
+/// @param error Set to a description of the problem on failure
+/// @return true on success, false on failure
 bool convertListEntry(const glz::generic &node, ListEntry &out,
                       std::string &error) {
   if (!node.is_object()) {

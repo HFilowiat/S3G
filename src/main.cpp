@@ -91,7 +91,6 @@ int main(int argc, char *argv[]) {
       return EXIT_FAILURE;
     }
 
-    // NOTE: This seems kinda extra
     if (!options.quiet) {
       std::println("s3g doctor, site status report");
       std::println("");
