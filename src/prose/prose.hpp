@@ -6,7 +6,9 @@
 #include <deque>
 #include <expected>
 #include <filesystem>
+#include <string>
 #include <string_view>
+#include <vector>
 
 namespace prose {
 enum class NodeKind {
@@ -64,5 +66,20 @@ std::string renderHtml(const Node &root);
 
 /// @brief Detect format from file extension
 Format detectFormat(const std::filesystem::path &path);
+
+/// @brief Visits every node of a kind in document order.
+/// @param root Subtree to walk.
+/// @param kind Node kind to match.
+/// @param fn Called with each matching node.
+template <typename Fn>
+void visitNodes(const Node &root, NodeKind kind, Fn &&fn) {
+  if (root.kind == kind) {
+    fn(root);
+    return;
+  }
+  for (const Node &child : root.children) {
+    visitNodes(child, kind, fn);
+  }
+}
 
 } // namespace prose

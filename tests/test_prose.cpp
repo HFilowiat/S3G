@@ -510,3 +510,74 @@ TEST_CASE("parseFile fails on unknown extension") {
 
   CHECK_FALSE(result.has_value());
 }
+
+// AST queries
+
+/// @brief Concatenates all descendant text of a subtree.
+std::string flatText(const prose::Node &node) {
+  if (node.kind == prose::NodeKind::Text) {
+    return node.text;
+  }
+  std::string out;
+  for (const prose::Node &child : node.children) {
+    out += flatText(child);
+  }
+  return out;
+}
+
+TEST_CASE("headings flatten levels and inline markup") {
+  const auto result = prose::parseMarkdown("# Top\n\n## Sub *mixed* text\n");
+  REQUIRE(result.has_value());
+
+  std::vector<const prose::Node *> headings;
+  prose::visitNodes(*result, prose::NodeKind::Heading,
+                    [&](const prose::Node &node) {
+                      headings.push_back(&node);
+                    });
+
+  REQUIRE(headings.size() == 2);
+  CHECK(headings[0]->data == "1");
+  CHECK(flatText(*headings[0]) == "Top");
+  CHECK(headings[1]->data == "2");
+  CHECK(flatText(*headings[1]) == "Sub mixed text");
+}
+
+TEST_CASE("images carry url and alt") {
+  const auto result = prose::parseMarkdown("Intro ![logo](img/logo.png) end");
+  REQUIRE(result.has_value());
+
+  std::vector<const prose::Node *> images;
+  prose::visitNodes(*result, prose::NodeKind::Image,
+                    [&](const prose::Node &node) { images.push_back(&node); });
+
+  REQUIRE(images.size() == 1);
+  CHECK(images[0]->data == "img/logo.png");
+  CHECK(images[0]->text == "logo");
+}
+
+TEST_CASE("code blocks carry language and code") {
+  const auto result = prose::parseMarkdown("```cpp\nint x = 0;\n```");
+  REQUIRE(result.has_value());
+
+  std::vector<const prose::Node *> blocks;
+  prose::visitNodes(*result, prose::NodeKind::CodeBlock,
+                    [&](const prose::Node &node) { blocks.push_back(&node); });
+
+  REQUIRE(blocks.size() == 1);
+  CHECK(blocks[0]->data == "cpp");
+  CHECK(blocks[0]->text == "int x = 0;\n");
+}
+
+TEST_CASE("documents without matches yield no nodes of a kind") {
+  const auto result = prose::parseMarkdown("Just words.");
+  REQUIRE(result.has_value());
+
+  int visited = 0;
+  prose::visitNodes(*result, prose::NodeKind::Heading,
+                    [&](const prose::Node &) { ++visited; });
+  prose::visitNodes(*result, prose::NodeKind::Image,
+                    [&](const prose::Node &) { ++visited; });
+  prose::visitNodes(*result, prose::NodeKind::CodeBlock,
+                    [&](const prose::Node &) { ++visited; });
+  CHECK(visited == 0);
+}

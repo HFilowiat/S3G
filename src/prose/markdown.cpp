@@ -36,107 +36,77 @@ struct ParseState {
   }
 };
 
+/// @brief Pushes a new child node onto the currently open node.
+void pushNode(ParseState &state, NodeKind kind, std::string data = {}) {
+  Node node;
+  node.kind = kind;
+  node.data = std::move(data);
+  state.push(std::move(node));
+}
+
+/// @brief md4c block types that carry no payload beyond their node kind.
+constexpr std::pair<MD_BLOCKTYPE, NodeKind> kSimpleBlocks[] = {
+    {MD_BLOCK_P, NodeKind::Paragraph},
+    {MD_BLOCK_LI, NodeKind::ListItem},
+    {MD_BLOCK_QUOTE, NodeKind::Blockquote},
+    {MD_BLOCK_HR, NodeKind::ThematicBreak},
+    {MD_BLOCK_TABLE, NodeKind::Table},
+    {MD_BLOCK_THEAD, NodeKind::TableHead},
+    {MD_BLOCK_TBODY, NodeKind::TableBody},
+    {MD_BLOCK_TR, NodeKind::TableRow},
+    {MD_BLOCK_TH, NodeKind::TableHeader},
+    {MD_BLOCK_TD, NodeKind::TableCell},
+};
+
+/// @brief md4c span types that carry no payload beyond their node kind.
+constexpr std::pair<MD_SPANTYPE, NodeKind> kSimpleSpans[] = {
+    {MD_SPAN_EM, NodeKind::Italic},
+    {MD_SPAN_STRONG, NodeKind::Bold},
+    {MD_SPAN_DEL, NodeKind::Strikethrough},
+    {MD_SPAN_CODE, NodeKind::InlineCode},
+};
+
+/// @brief Finds the node kind for a table-backed enum value.
+template <typename EnumT, size_t N>
+const NodeKind *findKind(EnumT value,
+                         const std::pair<EnumT, NodeKind> (&table)[N]) {
+  for (const auto &entry : table) {
+    if (entry.first == value) {
+      return &entry.second;
+    }
+  }
+  return nullptr;
+}
+
 int enterBlock(MD_BLOCKTYPE type, void *detail, void *userdata) {
   auto &state = *static_cast<ParseState *>(userdata);
 
   switch (type) {
   case MD_BLOCK_H: {
     const auto *h = static_cast<MD_BLOCK_H_DETAIL *>(detail);
-    Node node;
-    node.kind = NodeKind::Heading;
-    node.data = std::to_string(h->level);
-    state.push(std::move(node));
-    break;
+    pushNode(state, NodeKind::Heading, std::to_string(h->level));
+    return 0;
   }
-  case MD_BLOCK_P: {
-    Node node;
-    node.kind = NodeKind::Paragraph;
-    state.push(std::move(node));
-    break;
-  }
-  case MD_BLOCK_UL: {
-    Node node;
-    node.kind = NodeKind::List;
-    node.data = "ul";
-    state.push(std::move(node));
-    break;
-  }
-  case MD_BLOCK_OL: {
-    Node node;
-    node.kind = NodeKind::List;
-    node.data = "ol";
-    state.push(std::move(node));
-    break;
-  }
-  case MD_BLOCK_LI: {
-    Node node;
-    node.kind = NodeKind::ListItem;
-    state.push(std::move(node));
-    break;
-  }
+  case MD_BLOCK_UL:
+    pushNode(state, NodeKind::List, "ul");
+    return 0;
+  case MD_BLOCK_OL:
+    pushNode(state, NodeKind::List, "ol");
+    return 0;
   case MD_BLOCK_CODE: {
     const auto *c = static_cast<MD_BLOCK_CODE_DETAIL *>(detail);
-    Node node;
-    node.kind = NodeKind::CodeBlock;
-    if (c->lang.text != nullptr && c->lang.size != 0) {
-      node.data.assign(c->lang.text, c->lang.size);
-    }
-    state.push(std::move(node));
-    break;
+    pushNode(state, NodeKind::CodeBlock,
+             c->lang.text != nullptr && c->lang.size != 0
+                 ? std::string(c->lang.text, c->lang.size)
+                 : std::string());
+    return 0;
   }
-  case MD_BLOCK_QUOTE: {
-    Node node;
-    node.kind = NodeKind::Blockquote;
-    state.push(std::move(node));
-    break;
-  }
-  case MD_BLOCK_HR: {
-    Node node;
-    node.kind = NodeKind::ThematicBreak;
-    state.push(std::move(node));
-    break;
-  }
-  case MD_BLOCK_TABLE: {
-    Node node;
-    node.kind = NodeKind::Table;
-    state.push(std::move(node));
-    break;
-  }
-  case MD_BLOCK_THEAD: {
-    Node node;
-    node.kind = NodeKind::TableHead;
-    state.push(std::move(node));
-    break;
-  }
-  case MD_BLOCK_TBODY: {
-    Node node;
-    node.kind = NodeKind::TableBody;
-    state.push(std::move(node));
-    break;
-  }
-  case MD_BLOCK_TR: {
-    Node node;
-    node.kind = NodeKind::TableRow;
-    state.push(std::move(node));
-    break;
-  }
-  case MD_BLOCK_TH: {
-    Node node;
-    node.kind = NodeKind::TableHeader;
-    state.push(std::move(node));
-    break;
-  }
-  case MD_BLOCK_TD: {
-    Node node;
-    node.kind = NodeKind::TableCell;
-    state.push(std::move(node));
-    break;
-  }
-
   default:
-    break;
+    if (const NodeKind *kind = findKind(type, kSimpleBlocks)) {
+      pushNode(state, *kind);
+    }
+    return 0;
   }
-  return 0;
 }
 
 int leaveBlock(MD_BLOCKTYPE, void * /*detail*/, void *userdata) {
@@ -149,54 +119,28 @@ int enterSpan(MD_SPANTYPE type, void *detail, void *userdata) {
   auto &state = *static_cast<ParseState *>(userdata);
 
   switch (type) {
-  case MD_SPAN_EM: {
-    Node node;
-    node.kind = NodeKind::Italic;
-    state.push(std::move(node));
-    break;
-  }
-  case MD_SPAN_STRONG: {
-    Node node;
-    node.kind = NodeKind::Bold;
-    state.push(std::move(node));
-    break;
-  }
-  case MD_SPAN_DEL: {
-    Node node;
-    node.kind = NodeKind::Strikethrough;
-    state.push(std::move(node));
-    break;
-  }
-  case MD_SPAN_CODE: {
-    Node node;
-    node.kind = NodeKind::InlineCode;
-    state.push(std::move(node));
-    break;
-  }
   case MD_SPAN_A: {
     const auto *a = static_cast<MD_SPAN_A_DETAIL *>(detail);
-    Node node;
-    node.kind = NodeKind::Link;
-    if (a->href.text != nullptr && a->href.size != 0) {
-      node.data.assign(a->href.text, a->href.size);
-    }
-    state.push(std::move(node));
-    break;
+    pushNode(state, NodeKind::Link,
+             a->href.text != nullptr && a->href.size != 0
+                 ? std::string(a->href.text, a->href.size)
+                 : std::string());
+    return 0;
   }
   case MD_SPAN_IMG: {
     const auto *img = static_cast<MD_SPAN_IMG_DETAIL *>(detail);
-    Node node;
-    node.kind = NodeKind::Image;
-    if (img->src.text != nullptr && img->src.size != 0) {
-      node.data.assign(img->src.text, img->src.size);
-    }
-    state.push(std::move(node));
-    break;
+    pushNode(state, NodeKind::Image,
+             img->src.text != nullptr && img->src.size != 0
+                 ? std::string(img->src.text, img->src.size)
+                 : std::string());
+    return 0;
   }
   default:
-    break;
+    if (const NodeKind *kind = findKind(type, kSimpleSpans)) {
+      pushNode(state, *kind);
+    }
+    return 0;
   }
-  return 0;
 }
 
 int leaveSpan(MD_SPANTYPE, void *, void *userdata) {
