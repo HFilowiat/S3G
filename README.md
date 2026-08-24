@@ -6,7 +6,7 @@ A small static site generator written in C++23, using YAML to define structure a
 
 ## How this works
 
-1. **Templates** - every `.html` file inside `--templates` (including subdirectories) is a snippet. Its filename stem is the snippet name, so `foo/card.html` and `bar/card.html` collide as they both would be defined as `card`
+1. **Templates** - every `.html` file inside `--templates` (including subdirectories) is a snippet. Its filename stem is the snippet name; duplicate names, like `foo/card.html` and `bar/card.html` both defining `card`, are rejected when snippets are loaded
 2. **Site config** - `--input` points to a YAML file that describes the site: title and metadata, navigation, and pages whose elements select snippets and provide their content.
 3. **Output** - the generator renders each page from the snippet building blocks and the site config into `--output`.
 
@@ -52,16 +52,15 @@ Prose content from external markdown or plain text files can be loaded into elem
   - [ ] source file and line/column locations
   - [ ] highlighted source spans
   - [ ] contextual help for parser and validation errors
-- [x] `--check` validation, compile without writing the output
 - [x] `--doctor` full site audit with accessibility checks
 - [x] internal link detection (HTML and prose)
 - [x] Metadata warnings for missing `description`/`date`
-- [x] `--doctor` warns when `{{jsonLd}}`/`{{openGraph}}` placeholders are missing from `page.html`
+- [x] Template soundness report: values referenced but never provided (with snippet locations), and values/lists/config fields provided but never referenced including `{{jsonLd}}`/`{{openGraph}}`
 
 ## Requirements
 
 - CMake ≥ 3.25
-- A C++23 compiler (Clang ≥ 18 or GCC ≥ 13)
+- A C++23 compiler (Clang 18+)
 - Ninja
 
 ## Build
@@ -119,12 +118,11 @@ There's some limitations to the parser used; see [glaze YAML documentation](http
 Every `.html` file inside `--templates` is a snippet; each snippet can be filled with values from the config. Pages are built by combining the snippets selected in the site configuration with their provided content.
 
 - `{{name}}` - replaced with the value `name`, unset values collapse to empty text.
-- `{{items}}` - reserved slot that renders the child elements (or navigation links) of the current entry.
-- `{{navbar}}` - reserved slot that renders the site navigation.
+- `{{slot name}}` - named structural slot; renders the elements configured under that slot name, nothing when unfilled. `body`, `navbar` and `navLinks` are reserved: the generator fills them with the page elements, the navigation bar, and its links.
 - `{{siteTitle}}` and `{{title}}` - page-level values from the site title and page title.
 - `{{#when key}}…{{/when}}` - renders the body only when `key` has a non-empty value or a non-empty list.
 - `{{#each key}}…{{/each}}` - List data is defined under `.lists` in the config. Each entry's `data` values are accessible inside the loop body.
-- `{{prose}}` - populated from an external file when the element has a `from` field. The file format is detected from extension (`.md`/`.markdown` and `.txt` supported for now). Supported markdown format is CommonMark. Content is parsed into an AST and rendered to HTML.
+- `{{prose}}` - populated from an external file when the element has a `from` field. The file format is detected from extension (`.md`/`.markdown` and `.txt` supported for now). Supported markdown format is CommonMark via md4c, with table and strikethrough extensions enabled. Content is parsed into an AST and rendered to HTML.
 
 Blocks can nest. Unmatched/mismatched/unknown block tags are parse errors and abort the build. Values are looked up through the scope chain, so a nested element can reference a value set on a parent element/on the page.
 

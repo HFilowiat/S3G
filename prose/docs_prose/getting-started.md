@@ -1,6 +1,6 @@
 ## Build from source
 
-The only way to get S3G is building it yourself. You'll need CMake and a C++23 compiler.
+The only way to get S3G is building it yourself. You'll need CMake and a C++23 compiler. A build will be published every 0.x.0 version.
 
 ```bash
 git clone https://codeberg.org/Fifrok/s3g.git
@@ -54,9 +54,9 @@ You'll need two snippets to start. `templates/page.html` is the outer wrapper, e
   {{openGraph}}
 </head>
 <body>
-  {{navbar}}
+  {{slot navbar}}
   <main>
-    {{items}}
+    {{slot body}}
   </main>
 </body>
 </html>
@@ -74,9 +74,9 @@ This is how the `hero` snippet referenced in the config might look:
 
 A few names are reserved and have special meaning:
 
-- **`page`** is required. The outer wrapper for every page. Must contain `{{items}}`, and should contain `{{navbar}}`. If you forget these, things will break in confusing ways.
-- **`navbar`** is required if `nav` has entries. Renders the navigation bar. Must contain `{{items}}`.
-- **`link`** is required if `nav` has entries. Renders each navigation link with `{{text}}` and `{{href}}`.
+- `page` is required. The outer wrapper for every page. Must contain `{{slot body}}`, and should contain `{{slot navbar}}`. If you don't provide these, things will break in confusing ways.
+- `navbar` is required if `nav` has entries. It renders the navigation bar, and must contain `{{slot navLinks}}`.
+- `link` is required if `nav` has entries. It renders each navigation link with `{{text}}` and `{{href}}`.
 
 ## Build the site
 
@@ -86,7 +86,7 @@ s3g --templates ./templates --input config.yaml --output ./site
 
 Open `site/index.html` in your browser.
 
-Any CSS, images, or other static files go in `./static` by default, they get copied as-is into the output.
+Any CSS, images, or other static files go in `./static` by default, they get copied as-is into the output (including file structure).
 
 ## CLI options
 
@@ -97,25 +97,25 @@ Any CSS, images, or other static files go in `./static` by default, they get cop
 | `--output`, `-o` | `./site` | Output directory for rendered pages. |
 | `--static`, `-s` | `./static` | Directory copied verbatim into output. |
 | `--prose` | `./prose` | Directory containing prose content files (`.md`, `.txt`). |
-| `--check` | off | Validate the site (templates, config, links, metadata) without writing output. I'd recommend running this before deploying. |
-| `--doctor` | off | Full site audit: renders pages to a temp directory and checks basic accessibility. Goes further than `--check`. |
-| `--quiet` | off | Suppress progress output (errors and warnings still print to stderr). Made for using s3g in a script. |
+| `--doctor` | off | Renders pages in memory and checks links, metadata, template soundness and basic accessibility. |
+| `--dump-tree` | off | Parse config and prose, print the resolved element/value tree to stdout and exit. Mutually exclusive with `--doctor`. |
+| `--quiet` | off | Suppress progress output (errors and warnings still print to stderr). This is for using s3g in a script. |
+| `--help`, `-h` | - | Print help and exit. |
 | `--version` | - | Print version and exit. |
 
 ### What `--doctor` checks
 
-The doctor mode renders the site to a temp directory, then runs three passes:
+The doctor mode renders every page in memory without writing anything to disk, then runs four passes:
 
-- Link checking; verifies every nav link and element value ending in `.html` points to a defined page. Also checks links inside prose files (markdown `[text](url)` links).
-
-- Metadata warnings; warns when a page is missing `description` or `date`.
-
+- Link checking; verifies every nav link and element value ending in `.html` or `.htm` points to a defined page. Also checks links inside prose files (markdown `[text](url)` links).
+- Metadata warnings; warns when a page is missing `description` or `date`, or when `date` isn't a valid ISO 8601 date (YYYY-MM-DD).
+- Template soundness; compares every variable name referenced across your snippets against everything the config provides. Referenced but never provided names (a typo like `{{authr}}`) and provided but never referenced keys (unused element values, unused page-level extras).
 - Accessibility audit; parses each rendered page with lexbor and checks:
 
 | Rule | Severity | What it catches |
 |------|----------|-----------------|
 | `html-lang` | error | `<html>` missing `lang` attribute |
-| `heading-hierarchy` | warning | Skipped heading levels (e.g. h1 → h3) |
+| `heading-hierarchy` | warning | Skipped heading levels |
 | `img-alt` | error | `<img>` missing `alt` attribute |
 | `empty-link` | warning | `<a>` with no visible text content |
 | `missing-title` | error | Document missing `<title>` |
@@ -123,6 +123,4 @@ The doctor mode renders the site to a temp directory, then runs three passes:
 | `input-label` | warning | `<input>` without associated `<label>` |
 | `duplicate-id` | error | Duplicate `id` attributes on a page |
 
-It also warns if `page.html` is missing `{{jsonLd}}` or `{{openGraph}}` placeholders when those features are enabled in config.
-
-`--doctor` exits with a non-zero code when link errors or accessibility errors are found, so it may be used in CI pipelines.
+`--doctor` exits with a non-zero code when link errors or accessibility errors are found, so it may be used in CI pipelines. Metadata and soundness findings are warnings only, they don't fail the run.
