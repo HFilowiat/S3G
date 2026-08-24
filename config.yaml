@@ -27,24 +27,26 @@ pages:
         linkText: Get started
       - snippet: section
         title: What S3G is
-        items:
-          - snippet: paragraph
-            text: S3G is a small static site generator. You write HTML snippets, CSS, and a YAML config, and it renders plain HTML pages.
+        slots:
+          items:
+            - snippet: paragraph
+              text: S3G is a small static site generator. You write HTML snippets, CSS, and a YAML config, and it renders plain HTML pages.
       - snippet: section
         title: Next steps
-        items:
-          - snippet: card
-            title: Getting Started
-            description: Build from source and create your first site.
-            link: getting-started.html
-          - snippet: card
-            title: Templates
-            description: How snippets work and the template language.
-            link: templates.html
-          - snippet: card
-            title: Config Reference
-            description: YAML structure, fields, and examples.
-            link: config-reference.html
+        slots:
+          items:
+            - snippet: card
+              title: Getting Started
+              description: Build from source and create your first site.
+              link: getting-started.html
+            - snippet: card
+              title: Templates
+              description: How snippets work and the template language.
+              link: templates.html
+            - snippet: card
+              title: Config Reference
+              description: YAML structure, fields, and examples.
+              link: config-reference.html
 
 
   - path: getting-started.html
@@ -61,7 +63,7 @@ pages:
             - data:
                 text: CMake 3.25 or newer
             - data:
-                text: A C++23 compiler (Clang 18+ or GCC 13+)
+                text: A C++23 compiler (Clang 18+)
             - data:
                 text: Ninja
       - snippet: proseContent
@@ -90,7 +92,7 @@ pages:
   - path: live-server.html
     title: Live Server
     date: 2026-08-19
-    description: Setting up a local live-reloading development server.
+    description: Setting up a local development server.
     elements:
       - snippet: heading
         text: Live Server

@@ -12,14 +12,14 @@
 </head>
 <body>
   <header>
-    {{navbar}}
+    {{slot navbar}}
   </header>
   <main>
-    {{items}}
+    {{slot body}}
   </main>
   <footer>
     <p>A small static site generator written in C++23.</p>
-    <p>Generated with <a href="https://codeberg.org/hfilowiat/s3g">S3G</a>. Styled with <a href="https://simplecss.org">Simple.css</a>.</p>
+    <p>Generated with <a href="https://codeberg.org/Fifrok/S3G">S3G</a>. Styled with <a href="https://simplecss.org">Simple.css</a>.</p>
   </footer>
 </body>
 </html>
