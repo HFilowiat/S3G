@@ -283,7 +283,11 @@ renderNodes(const std::vector<Node> &nodes, const Scope &scope,
         show = list != nullptr && !list->empty();
       }
       if (show) {
-        return renderNodes(node.children, scope, snippets, out);
+        const std::expected<void, std::string> result =
+            renderNodes(node.children, scope, snippets, out);
+        if (!result) {
+          return result;
+        }
       }
       break;
     }
