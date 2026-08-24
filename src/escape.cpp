@@ -28,32 +28,16 @@ void escapeHtml(const std::string &in, std::string &out) {
   }
 }
 
-void escapeHtmlAttr(const std::string &in, std::string &out) {
-  out.reserve(out.size() + in.size());
-  for (const char c : in) {
-    switch (c) {
-    case '&':
-      out += "&amp;";
-      break;
-    case '"':
-      out += "&quot;";
-      break;
-    case '<':
-      out += "&lt;";
-      break;
-    case '>':
-      out += "&gt;";
-      break;
-    default:
-      out += c;
-      break;
-    }
-  }
+std::string escapeHtml(const std::string &in) {
+  std::string out;
+  escapeHtml(in, out);
+  return out;
 }
 
 std::string jsonEscape(const std::string &input) {
   std::string out;
   out.reserve(input.size());
+  constexpr char hex[] = "0123456789abcdef";
   for (const char c : input) {
     switch (c) {
     case '"':
@@ -71,17 +55,27 @@ std::string jsonEscape(const std::string &input) {
     case '\t':
       out += "\\t";
       break;
+      // NOTE: Characters that could terminate a <script> block or form
+      // HTML when the JSON is embedded in a page.
+    case '<':
+      out += "\\u003c";
+      break;
+    case '>':
+      out += "\\u003e";
+      break;
+    case '&':
+      out += "\\u0026";
+      break;
     default:
-      out += c;
+      if (static_cast<unsigned char>(c) < 0x20) {
+        out += "\\u00";
+        out += hex[(static_cast<unsigned char>(c) >> 4) & 0xF];
+        out += hex[static_cast<unsigned char>(c) & 0xF];
+      } else {
+        out += c;
+      }
       break;
     }
   }
-  return out;
-}
-
-std::string htmlAttrEscape(const std::string &input) {
-  std::string out;
-  out.reserve(input.size());
-  escapeHtmlAttr(input, out);
   return out;
 }

@@ -4,22 +4,20 @@
 
 #include <string>
 
-/// @brief Escapes a string for safe embedding in HTML text content.
+/// @brief Escapes a string for safe embedding in HTML text content or
+/// attribute values. &, <, > are mandatory everywhere, and
+/// both quote characters are escaped so values cannot break out of single-
+/// or double-quoted attributes regardless of which the caller uses.
 /// @param in Raw string.
 /// @param out Append destination.
 void escapeHtml(const std::string &in, std::string &out);
 
-/// @brief Escapes a string for safe embedding in HTML attribute values.
+/// @brief Overload that returns instead of doing the escaping in-place.
 /// @param in Raw string.
-/// @param out Append destination.
-void escapeHtmlAttr(const std::string &in, std::string &out);
+/// @return The escaped string.
+std::string escapeHtml(const std::string &in);
 
 /// @brief Escapes a string for safe embedding in JSON string values.
 /// @param input Raw string.
 /// @return The escaped string.
 std::string jsonEscape(const std::string &input);
-
-/// @brief Escapes a string for safe embedding in HTML attribute values.
-/// @param input Raw string.
-/// @return The escaped string.
-std::string htmlAttrEscape(const std::string &input);

@@ -25,11 +25,11 @@ std::string generateJsonLd(const Page &page, const SiteConfig &site) {
 
 std::string generateOpenGraph(const Page &page) {
   std::string og;
-  og += "<meta property=\"og:title\" content=\"" + htmlAttrEscape(page.title) +
+  og += "<meta property=\"og:title\" content=\"" + escapeHtml(page.title) +
         "\">\n";
   if (!page.description.empty()) {
     og += "<meta property=\"og:description\" content=\"" +
-          htmlAttrEscape(page.description) + "\">\n";
+          escapeHtml(page.description) + "\">\n";
   }
   og += "<meta property=\"og:type\" content=\"website\">\n";
   return og;

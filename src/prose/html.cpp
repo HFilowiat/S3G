@@ -151,7 +151,7 @@ void renderNode(const Node &node, std::string &out) {
 
   case NodeKind::Link:
     out += "<a href=\"";
-    escapeHtmlAttr(node.data, out);
+    escapeHtml(node.data, out);
     out += "\">";
     for (const Node &child : node.children) {
       renderNode(child, out);
@@ -161,9 +161,9 @@ void renderNode(const Node &node, std::string &out) {
 
   case NodeKind::Image:
     out += "<img src=\"";
-    escapeHtmlAttr(node.data, out);
+    escapeHtml(node.data, out);
     out += "\" alt=\"";
-    escapeHtmlAttr(node.text, out);
+    escapeHtml(node.text, out);
     out += "\" />";
     break;
 
