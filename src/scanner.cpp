@@ -7,18 +7,9 @@
 #include <system_error>
 #include <vector>
 
-namespace {
-///@brief Maximum directory depth scanned, a safety cap so the iterator
-/// won't wander through /, ~ or other deep trees.
-constexpr int maxDepth = 5;
-} // namespace
-
-/// @brief Recursively collects every .html file in a given root directory
-/// @param templatesDirectory Directory to scan
-/// @return Full paths of all .html files found, or the reason for failure
-std::expected<std::vector<std::filesystem::path>, std::string>
+std::expected<ScanResult, std::string>
 findHtmlFiles(const std::filesystem::path &templatesDirectory) {
-  std::vector<std::filesystem::path> htmlFiles;
+  ScanResult result;
 
   std::error_code ec;
 
@@ -36,16 +27,22 @@ findHtmlFiles(const std::filesystem::path &templatesDirectory) {
   const std::filesystem::recursive_directory_iterator end;
 
   for (; directoryIterator != end; ++directoryIterator) {
-    if (directoryIterator.depth() >= maxDepth) {
+    const std::filesystem::directory_entry &entry = *directoryIterator;
+
+    if (directoryIterator.depth() >= kMaxScanDepth) {
+      std::error_code dirEc;
+      if (entry.is_directory(dirEc) && !dirEc) {
+        result.truncatedDirectories.push_back(entry.path());
+      }
       directoryIterator.disable_recursion_pending();
     }
-    const std::filesystem::directory_entry &entry = *directoryIterator;
+
     std::error_code fileEc;
     if (entry.is_regular_file(fileEc) && !fileEc &&
         entry.path().extension() == ".html") {
-      htmlFiles.push_back(entry.path());
+      result.htmlFiles.push_back(entry.path());
     }
   }
 
-  return htmlFiles;
+  return result;
 }

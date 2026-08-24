@@ -32,7 +32,7 @@ compile(std::map<std::string, std::string> texts) {
   return snippets;
 }
 
-/// @brief Parses and renders template text against a frame, no navbar.
+/// @brief Parses and renders template text against a frame.
 /// @param text Template source.
 /// @param frame Context frame.
 /// @param snippets Compiled snippets for child frames.
@@ -47,7 +47,7 @@ renderText(const std::string &text, const tpl::Frame &frame,
   }
   std::string out;
   const std::expected<void, std::string> result =
-      tpl::renderTemplate(*parsed, frame, snippets, nullptr, out);
+      tpl::renderTemplate(*parsed, frame, snippets, out);
   if (!result) {
     return std::unexpected(result.error());
   }
@@ -95,13 +95,43 @@ TEST_CASE("parseTemplate trims whitespace inside braces") {
 
 TEST_CASE("parseTemplate compiles slot nodes") {
   const std::expected<std::vector<tpl::Node>, tpl::ParseError> parsed =
-      tpl::parseTemplate("{{items}}{{navbar}}");
+      tpl::parseTemplate("{{slot alpha}}{{slot beta}}");
 
   REQUIRE(parsed.has_value());
   REQUIRE(parsed->size() == 2);
 
-  CHECK(parsed->at(0).kind == tpl::Node::Kind::ItemsSlot);
-  CHECK(parsed->at(1).kind == tpl::Node::Kind::NavbarSlot);
+  CHECK(parsed->at(0).kind == tpl::Node::Kind::Slot);
+  CHECK(parsed->at(0).name == "alpha");
+
+  CHECK(parsed->at(1).kind == tpl::Node::Kind::Slot);
+  CHECK(parsed->at(1).name == "beta");
+}
+
+TEST_CASE("parseTemplate trims whitespace in slot tags") {
+  const std::expected<std::vector<tpl::Node>, tpl::ParseError> parsed =
+      tpl::parseTemplate("{{ slot alpha }}");
+
+  REQUIRE(parsed.has_value());
+  REQUIRE(parsed->size() == 1);
+
+  CHECK(parsed->at(0).kind == tpl::Node::Kind::Slot);
+  CHECK(parsed->at(0).name == "alpha");
+}
+
+TEST_CASE("a token starting with slot is a value unless followed by space") {
+  const std::expected<std::vector<tpl::Node>, tpl::ParseError> parsed =
+      tpl::parseTemplate("{{slotfoo}}");
+
+  REQUIRE(parsed.has_value());
+  REQUIRE(parsed->size() == 1);
+
+  CHECK(parsed->at(0).kind == tpl::Node::Kind::Value);
+  CHECK(parsed->at(0).name == "slotfoo");
+}
+
+TEST_CASE("parseTemplate rejects malformed slot tags") {
+  CHECK_FALSE(tpl::parseTemplate("{{slot}}"));
+  CHECK_FALSE(tpl::parseTemplate("{{slot  }}"));
 }
 
 TEST_CASE("parseTemplate rejects unmatched block tags") {
@@ -178,6 +208,42 @@ TEST_CASE("when renders only for non-empty values") {
 
   CHECK(third->empty());
 }
+
+TEST_CASE("when treats false and zero strings as falsy") {
+  const char *falsyValues[] = {"", "false", "0"};
+
+  for (const char *value : falsyValues) {
+    CAPTURE(value);
+
+    tpl::Frame frame = frameWith("main");
+    frame.values["flag"] = value;
+
+    const std::expected<std::string, std::string> out =
+        renderText("{{#when flag}}on{{/when}}", frame, {});
+
+    REQUIRE(out.has_value());
+
+    CHECK(out->empty());
+  }
+
+  const char *truthyValues[] = {"true", "1",  "False", "FALSE",
+                                "no",   "00", "0 ",    " 0"};
+
+  for (const char *value : truthyValues) {
+    CAPTURE(value);
+
+    tpl::Frame frame = frameWith("main");
+    frame.values["flag"] = value;
+
+    const std::expected<std::string, std::string> out =
+        renderText("{{#when flag}}on{{/when}}", frame, {});
+
+    REQUIRE(out.has_value());
+
+    CHECK(*out == "on");
+  }
+}
+
 TEST_CASE("each iterates a list value") {
   tpl::Frame frame = frameWith("main");
   tpl::Frame first;
@@ -224,10 +290,11 @@ TEST_CASE("each and when nest") {
 
   CHECK(*out == "Ya");
 }
-TEST_CASE("items slot renders child frames with their own snippets") {
+TEST_CASE("a filled slot renders child frames with their own snippets") {
   const std::expected<std::map<std::string, std::vector<tpl::Node>>,
                       tpl::ParseError>
-      snippets = compile({{"outer", "A{{items}}B"}, {"inner", "[{{text}}]"}});
+      snippets =
+          compile({{"outer", "A{{slot items}}B"}, {"inner", "[{{text}}]"}});
 
   REQUIRE(snippets.has_value());
 
@@ -237,56 +304,45 @@ TEST_CASE("items slot renders child frames with their own snippets") {
 
   tpl::Frame outer;
   outer.snippet = "outer";
-  outer.children.push_back(std::move(inner));
+  outer.slots["items"].push_back(std::move(inner));
 
   const std::expected<std::string, std::string> out =
-      renderText("A{{items}}B", outer, *snippets);
+      renderText("A{{slot items}}B", outer, *snippets);
 
   REQUIRE(out.has_value());
 
   CHECK(*out == "A[hi]B");
 }
 
-TEST_CASE("navbar slot renders the navbar frame") {
-  const std::expected<std::map<std::string, std::vector<tpl::Node>>,
-                      tpl::ParseError>
-      snippets = compile({{"page", "{{navbar}}|{{items}}"},
-                          {"navbar", "N{{items}}"},
-                          {"link", "<a>{{text}}</a>"}});
+TEST_CASE("an unfilled slot renders nothing") {
+  tpl::Frame outer = frameWith("outer");
+  outer.values["label"] = "unused";
 
-  REQUIRE(snippets.has_value());
+  const std::expected<std::string, std::string> out =
+      renderText("A{{slot nav}}B", outer, {});
 
-  tpl::Frame link;
-  link.snippet = "link";
-  link.values["text"] = "Home";
+  REQUIRE(out.has_value());
 
-  tpl::Frame navbar;
-  navbar.snippet = "navbar";
-  navbar.children.push_back(std::move(link));
+  CHECK(*out == "AB");
+}
 
-  tpl::Frame page;
-  page.snippet = "page";
+TEST_CASE("an empty slot list renders nothing") {
+  tpl::Frame outer = frameWith("outer");
+  outer.slots["nav"];
 
-  const std::expected<std::vector<tpl::Node>, tpl::ParseError> parsed =
-      tpl::parseTemplate("{{navbar}}|{{items}}");
+  const std::expected<std::string, std::string> out =
+      renderText("A{{slot nav}}B", outer, {});
 
-  REQUIRE(parsed.has_value());
+  REQUIRE(out.has_value());
 
-  std::string out;
-
-  const std::expected<void, std::string> result =
-      tpl::renderTemplate(*parsed, page, *snippets, &navbar, out);
-
-  REQUIRE(result.has_value());
-
-  CHECK(out == "N<a>Home</a>|");
+  CHECK(*out == "AB");
 }
 
 TEST_CASE("value lookup walks up the scope chain") {
   const std::expected<std::map<std::string, std::vector<tpl::Node>>,
                       tpl::ParseError>
-      snippets = compile(
-          {{"outer", "{{site}}|{{items}}"}, {"inner", "{{site}}|{{name}}"}});
+      snippets = compile({{"outer", "{{site}}|{{slot items}}"},
+                          {"inner", "{{site}}|{{name}}"}});
 
   REQUIRE(snippets.has_value());
 
@@ -297,10 +353,10 @@ TEST_CASE("value lookup walks up the scope chain") {
   tpl::Frame outer;
   outer.snippet = "outer";
   outer.values["site"] = "S";
-  outer.children.push_back(std::move(inner));
+  outer.slots["items"].push_back(std::move(inner));
 
   const std::expected<std::string, std::string> out =
-      renderText("{{site}}|{{items}}", outer, *snippets);
+      renderText("{{site}}|{{slot items}}", outer, *snippets);
 
   REQUIRE(out.has_value());
 
@@ -308,16 +364,55 @@ TEST_CASE("value lookup walks up the scope chain") {
 }
 
 TEST_CASE("renderTemplate fails on unknown child snippet") {
+  const std::expected<std::map<std::string, std::vector<tpl::Node>>,
+                      tpl::ParseError>
+      snippets = compile({{"outer", "{{slot items}}"}});
+
+  REQUIRE(snippets.has_value());
+
   tpl::Frame child;
   child.snippet = "ghost";
 
   tpl::Frame outer;
   outer.snippet = "outer";
-  outer.children.push_back(std::move(child));
+  outer.slots["items"].push_back(std::move(child));
 
   const std::expected<std::string, std::string> result =
-      renderText("{{items}}", outer, {});
+      renderText("{{slot items}}", outer, *snippets);
 
   CHECK_FALSE(result.has_value());
   CHECK(result.error().find("unknown snippet 'ghost'") != std::string::npos);
+}
+
+TEST_CASE("parseTemplate records byte offsets for tag nodes") {
+  const std::string source = "x{{ #when flag }}{{ deep }}{{ /when }}y";
+  const std::expected<std::vector<tpl::Node>, tpl::ParseError> parsed =
+      tpl::parseTemplate(source);
+
+  REQUIRE(parsed.has_value());
+  REQUIRE(parsed->size() == 3);
+
+  CHECK(parsed->at(0).byteOffset == 0);
+  CHECK(parsed->at(1).kind == tpl::Node::Kind::When);
+  CHECK(parsed->at(1).byteOffset == source.find("{{ #when"));
+  REQUIRE(parsed->at(1).children.size() == 1);
+  CHECK(parsed->at(1).children.front().kind == tpl::Node::Kind::Value);
+  CHECK(parsed->at(1).children.front().byteOffset == source.find("{{ deep"));
+
+  const std::string slots = "{{slot alpha}}{{ #each list }}{{name}}{{ /each }}";
+  const std::expected<std::vector<tpl::Node>, tpl::ParseError> parsedSlots =
+      tpl::parseTemplate(slots);
+
+  REQUIRE(parsedSlots.has_value());
+  REQUIRE(parsedSlots->size() == 2);
+
+  CHECK(parsedSlots->at(0).kind == tpl::Node::Kind::Slot);
+  CHECK(parsedSlots->at(0).name == "alpha");
+  CHECK(parsedSlots->at(0).byteOffset == slots.find("{{slot"));
+  CHECK(parsedSlots->at(1).kind == tpl::Node::Kind::Each);
+  CHECK(parsedSlots->at(1).byteOffset == slots.find("{{ #each"));
+  REQUIRE(parsedSlots->at(1).children.size() == 1);
+  CHECK(parsedSlots->at(1).children.front().kind == tpl::Node::Kind::Value);
+  CHECK(parsedSlots->at(1).children.front().byteOffset ==
+        slots.find("{{name}}"));
 }

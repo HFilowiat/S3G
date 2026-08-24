@@ -1,91 +1,164 @@
 // SPDX-License-Identifier: MIT
 // Copyright (C) 2026 Fifrok
-#include "cli.hpp"
 #include "checker.hpp"
+#include "cli.hpp"
 #include "renderer.hpp"
 #include "scanner.hpp"
 #include "static.hpp"
 #include "yaml.hpp"
 #include <cstdlib>
+#include <array>
 #include <expected>
 #include <filesystem>
 #include <print>
-#include <set>
 #include <string>
-#include <vector>
+
+namespace {
+
+/// @brief Formats "path:line:column", omitting unknown coordinates.
+/// @param file Path or snippet stem.
+/// @param line One-based line, 0 when unknown.
+/// @param column One-based column, 0 when unknown.
+/// @return The formatted location string.
+std::string formatLocation(const std::string &file, size_t line,
+                           size_t column) {
+  std::string location = file;
+  if (line > 0) {
+    location += ":" + std::to_string(line);
+    if (column > 0) {
+      location += ":" + std::to_string(column);
+    }
+  }
+  return location;
+}
+
+/// @brief Formats one template soundness finding for display.
+/// @param warning Finding to format.
+/// @return "snippet:L:C"/"config" plus the finding sentence and any hint.
+std::string formatSoundness(const SoundnessWarning &warning) {
+  const std::string &where = warning.snippet.empty()
+                                 ? std::string{"config"}
+                                 : formatLocation(warning.snippet,
+                                                  warning.line, warning.column);
+  std::string text = where + ": " +
+                     (warning.isSlot ? "slot '" : "value '") + warning.name +
+                     "' is never " +
+                     (warning.missing ? "provided" : "referenced");
+  if (!warning.hint.empty()) {
+    text += " (" + warning.hint + ")";
+  }
+  return text;
+}
+
+/// @brief Verifies a required input path exists.
+/// @param role Human readable role used in messages ("templates directory").
+/// @param path Path to verify.
+/// @param quiet Suppress progress output.
+/// @return void on success, or a ready-to-display failure reason.
+std::expected<void, std::string> requirePath(const std::string &role,
+                                             const std::filesystem::path &path,
+                                             bool quiet) {
+  if (!quiet) {
+    std::println("checking for {}...", path.string());
+  }
+  const std::expected<bool, std::string> found = pathExists(path.string());
+  if (!found) {
+    return std::unexpected("can't access " + role + " '" + path.string() +
+                           "': " + found.error());
+  }
+  if (!*found) {
+    return std::unexpected(role + " '" + path.string() + "' not found");
+  }
+  if (!quiet) {
+    std::println("{} found", path.string());
+  }
+  return {};
+}
+
+} // namespace
 
 int main(int argc, char *argv[]) {
   const std::expected<CliOptions, int> parsedArgs = parseArgs(argc, argv);
-  bool checkPassed = true;
   if (!parsedArgs) {
     return parsedArgs.error();
   }
   const CliOptions &options = *parsedArgs;
 
-  const std::string templatesPath = options.templates.string();
-  const std::string inputPath = options.input.string();
-
-  if (!options.quiet) {
-    std::println("checking for {}...", templatesPath);
-  }
-  if (!pathExists(templatesPath)) {
-    if (!options.quiet) {
-      std::println("{} not found", templatesPath);
-    }
+  if (const std::expected<void, std::string> templatesOk =
+          requirePath("templates directory", options.templates, options.quiet);
+      !templatesOk) {
+    std::println(stderr, "{}", templatesOk.error());
     return EXIT_FAILURE;
   }
-  if (!options.quiet) {
-    std::println("{} found", templatesPath);
-  }
-
-  if (!options.quiet) {
-    std::println("checking for {}...", inputPath);
-  }
-  if (!pathExists(inputPath)) {
-    if (!options.quiet) {
-      std::println("{} not found", inputPath);
-    }
+  if (const std::expected<void, std::string> inputOk =
+          requirePath("site config", options.input, options.quiet);
+      !inputOk) {
+    std::println(stderr, "{}", inputOk.error());
     return EXIT_FAILURE;
   }
-  if (!options.quiet) {
-    std::println("{} found", inputPath);
-  }
 
-  const std::expected<std::vector<std::filesystem::path>, std::string>
-      htmlTemplates = findHtmlFiles(templatesPath);
+  const std::expected<ScanResult, std::string> htmlTemplates =
+      findHtmlFiles(options.templates);
   if (!htmlTemplates) {
-    std::println(stderr, "failed to scan {}: {}", templatesPath,
+    std::println(stderr, "failed to scan {}: {}", options.templates.string(),
                  htmlTemplates.error());
     return EXIT_FAILURE;
   }
 
   if (!options.quiet) {
-    std::println("found {} .html files", htmlTemplates->size());
+    for (const std::filesystem::path &truncated :
+         htmlTemplates->truncatedDirectories) {
+      std::println(stderr,
+                   "warning: template scan stopped at depth {}, skipping {}",
+                   kMaxScanDepth, truncated.string());
+    }
   }
 
-  if (htmlTemplates->empty()) {
-    std::println(stderr, "no HTML templates found in {}", templatesPath);
+  if (!options.quiet) {
+    std::println("found {} .html files", htmlTemplates->htmlFiles.size());
+  }
+
+  if (htmlTemplates->htmlFiles.empty()) {
+    std::println(stderr, "no HTML templates found in {}",
+                 options.templates.string());
     return EXIT_FAILURE;
   }
 
-  const std::expected<SiteConfig, std::string> site = parseConfig(inputPath);
+  const std::expected<SiteConfig, std::string> site =
+      parseConfig(options.input.string());
   if (!site) {
     // failed to parse config
-    std::println(stderr, "{}: {}", inputPath, site.error());
+    std::println(stderr, "{}: {}", options.input.string(), site.error());
     return EXIT_FAILURE;
   }
   if (!options.quiet) {
     std::println("parsed {} pages", site->pages.size());
   }
 
-  if (options.check && options.doctor) {
-    std::println(stderr, "error: --check and --doctor are mutually exclusive");
+  if (options.dumpTree) {
+    const std::expected<SiteFrames, std::string> frames =
+        buildSiteFrames(*site, options.proseDir);
+    if (!frames) {
+      std::println(stderr, "frame building failed: {}", frames.error());
+      return EXIT_FAILURE;
+    }
+    std::print("{}", serializeSiteFrames(*site, *frames));
+    return EXIT_SUCCESS;
+  }
+
+  const std::expected<SnippetSet, std::string> snippets =
+      loadSnippets(htmlTemplates->htmlFiles);
+  if (!snippets) {
+    std::println(stderr, "failed to load snippets: {}", snippets.error());
     return EXIT_FAILURE;
+  }
+  if (!options.quiet) {
+    std::println("compiled {} snippets", snippets->nodes.size());
   }
 
   if (options.doctor) {
     const std::expected<DoctorReport, std::string> report =
-        runDoctor(*site, *htmlTemplates, options.proseDir);
+        runDoctor(*site, *snippets, options.proseDir);
     if (!report) {
       std::println(stderr, "doctor failed: {}", report.error());
       return EXIT_FAILURE;
@@ -93,58 +166,52 @@ int main(int argc, char *argv[]) {
 
     if (!options.quiet) {
       std::println("s3g doctor, site status report");
-      std::println("");
       std::println("  {} pages rendered", site->pages.size());
-      std::println("  {} snippets compiled", htmlTemplates->size());
 
-      if (!report->metadataWarnings.empty()) {
-        std::println("");
-        std::println("  {} warnings", report->metadataWarnings.size());
-      }
-
-      if (!report->brokenLinks.empty()) {
-        std::println("");
-        std::println("  {} errors", report->brokenLinks.size());
-      }
-
-      if (!report->accessibilityIssues.empty()) {
-        std::println("");
-        std::println("  {} accessibility issues",
-                     report->accessibilityIssues.size());
-      }
+      const auto section = [](size_t count, std::string_view label) {
+        if (count > 0) {
+          std::println("");
+          std::println("  {} {}", count, label);
+        }
+      };
+      section(report->audit.metadataWarnings.size(), "warnings");
+      section(report->audit.brokenLinks.size(), "errors");
+      section(static_cast<size_t>(report->accessibilityErrorCount),
+              "accessibility error(s)");
+      section(static_cast<size_t>(report->accessibilityWarningCount),
+              "accessibility warning(s)");
+      section(report->audit.soundnessWarnings.size(),
+              "template soundness finding(s)");
     }
 
-    for (const MetadataWarning &warn : report->metadataWarnings) {
+    for (const MetadataWarning &warn : report->audit.metadataWarnings) {
       std::println(stderr, "    {}: {}", warn.page, warn.message);
     }
 
-    for (const auto &l : report->brokenLinks) {
+    for (const auto &l : report->audit.brokenLinks) {
       std::println(stderr, "    {}: broken link -> {}", l.sourcePage,
                    l.linkTarget);
     }
 
     for (const auto &issue : report->accessibilityIssues) {
-      std::string severity;
-      switch (issue.severity) {
-        case IssueSeverity::Error:   severity = "error";   break;
-        case IssueSeverity::Warning: severity = "warning"; break;
-        case IssueSeverity::Info:    severity = "info";    break;
-      }
-      std::string location = issue.file;
-      if (issue.line > 0) {
-        location += ":" + std::to_string(issue.line);
-        if (issue.column > 0) {
-          location += ":" + std::to_string(issue.column);
-        }
-      }
+      static constexpr std::array severityNames{"error", "warning", "info"};
+      const std::string location =
+          formatLocation(issue.file, issue.line, issue.column);
       std::println(stderr, "    {} [{}] {}: {}", location, issue.rule,
-                   severity, issue.message);
+                   severityNames[static_cast<size_t>(issue.severity)],
+                   issue.message);
+    }
+
+    for (const SoundnessWarning &warning : report->audit.soundnessWarnings) {
+      std::println(stderr, "    {}", formatSoundness(warning));
     }
 
     std::println("");
-    std::println("{} link error(s), {} warning(s), {} issue(s)",
+    std::println("{} link error(s), {} metadata warning(s), {} accessibility "
+                 "error(s), {} accessibility warning(s)",
                  report->linkErrorCount, report->metadataWarningCount,
-                 report->accessibilityErrorCount);
+                 report->accessibilityErrorCount,
+                 report->accessibilityWarningCount);
 
     if (report->linkErrorCount > 0 || report->accessibilityErrorCount > 0) {
       return EXIT_FAILURE;
@@ -153,56 +220,41 @@ int main(int argc, char *argv[]) {
     return EXIT_SUCCESS;
   }
 
-  const bool writeOutput = !options.check;
-  const std::expected<void, std::string> generated = generateSite(
-      *site, *htmlTemplates, options.output, options.proseDir, writeOutput);
+  const std::expected<void, std::string> generated =
+      generateSite(*site, *snippets, options.output, options.proseDir);
   if (!generated) {
     std::println(stderr, "site generation failed: {}", generated.error());
     return EXIT_FAILURE;
   }
 
-  const std::set<std::string> pagePaths = buildPagePaths(*site);
-  const std::vector<LinkCheckResult> brokenLinks =
-      checkInternalLinks(*site, pagePaths);
-  const std::vector<LinkCheckResult> proseBrokenLinks =
-      checkProseLinks(options.proseDir, pagePaths);
-  std::vector<LinkCheckResult> allBrokenLinks = brokenLinks;
-  allBrokenLinks.insert(allBrokenLinks.end(), proseBrokenLinks.begin(),
-                        proseBrokenLinks.end());
-  if (!allBrokenLinks.empty()) {
-    for (const LinkCheckResult &link : allBrokenLinks) {
+  const AuditReport audit = runAudit(*site, *snippets, options.proseDir);
+
+  if (!audit.brokenLinks.empty()) {
+    for (const LinkCheckResult &link : audit.brokenLinks) {
       std::println(stderr, "broken link in {}: {}", link.sourcePage,
                    link.linkTarget);
     }
-    if (options.check) {
-      checkPassed = false;
-    }
     std::println(stderr, "WARNING: {} broken link(s) found",
-                 allBrokenLinks.size());
+                 audit.brokenLinks.size());
   }
 
-  const std::vector<MetadataWarning> metadataWarnings = checkMetadata(*site);
-  if (!metadataWarnings.empty()) {
-    for (const MetadataWarning &warn : metadataWarnings) {
+  if (!audit.metadataWarnings.empty()) {
+    for (const MetadataWarning &warn : audit.metadataWarnings) {
       std::println(stderr, "metadata warning in {}: {}", warn.page,
                    warn.message);
     }
-    if (options.check) {
-      checkPassed = false;
-    }
     std::println(stderr, "WARNING: {} metadata warning(s) found",
-                 metadataWarnings.size());
+                 audit.metadataWarnings.size());
   }
 
-  if (!checkPassed) {
-    return EXIT_FAILURE;
-  }
-  if (options.check) {
-    if (!options.quiet) {
-      std::println("validation passed");
+  if (!audit.soundnessWarnings.empty()) {
+    for (const SoundnessWarning &warning : audit.soundnessWarnings) {
+      std::println(stderr, "template soundness: {}", formatSoundness(warning));
     }
-    return EXIT_SUCCESS;
+    std::println(stderr, "WARNING: {} template soundness finding(s)",
+                 audit.soundnessWarnings.size());
   }
+
   if (!options.quiet) {
     std::println("rendered {} pages", site->pages.size());
   }

@@ -41,9 +41,13 @@ std::expected<CliOptions, int> parseArgs(int argc, char *argv[]) {
       ->default_val("./prose")
       ->type_name("PATH");
 
-  app.add_flag("--check", options.check, "Validate without writing output");
+  auto *doctorFlag =
+      app.add_flag("--doctor", options.doctor, "Run full site audit");
+  auto *dumpTreeFlag =
+      app.add_flag("--dump-tree", options.dumpTree,
+                   "Print the frame tree without writing output");
 
-  app.add_flag("--doctor", options.doctor, "Run full site audit");
+  doctorFlag->excludes(dumpTreeFlag);
 
   app.add_flag("--quiet", options.quiet, "Suppress progress output");
 
@@ -55,14 +59,14 @@ std::expected<CliOptions, int> parseArgs(int argc, char *argv[]) {
   return options;
 }
 
-/// @brief Checks if a path exists
+/// @brief Checks if a path exists.
 /// @param pathToCheck Path to run std::filesystem::exists() on.
-/// @return true if the path exists, false if not found or an error
-bool pathExists(std::string_view pathToCheck) {
-  std::error_code pathEC;
-  const bool exists = std::filesystem::exists(pathToCheck, pathEC);
-  if (pathEC) {
-    return false;
+/// @return Whether the path exists, or why it could not be queried.
+std::expected<bool, std::string> pathExists(std::string_view pathToCheck) {
+  std::error_code ec;
+  const bool exists = std::filesystem::exists(pathToCheck, ec);
+  if (ec) {
+    return std::unexpected(ec.message());
   }
   return exists;
 }

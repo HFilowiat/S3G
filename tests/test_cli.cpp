@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (C) 2026 Fifrok
 
-#include "cli.hpp"
 #include "TestDir.hpp"
+#include "cli.hpp"
 #include <doctest/doctest.h>
 #include <expected>
 #include <filesystem>
@@ -31,13 +31,6 @@ CliOptions parseOk(std::vector<std::string> arguments) {
 }
 } // namespace
 
-// NOTE: parseArgs calls std::exit(app.exit()) on any CLI::ParseError, this
-// would kill the test binary.
-// TODO: a small refactor: have parseArgs return a parse result (eg,
-// std::optional<CliOptions>) or throw and let main call app.exit
-// NOTE: This test seems kinda useless but goes along with the rules I remember
-// from my uni course about testing
-// TODO: research proper testing methodology, correct this if needed
 TEST_CASE("CLI defaults") {
   const CliOptions options = parseOk({});
   CHECK(options.templates == std::filesystem::path{"./templates"});
@@ -92,7 +85,14 @@ TEST_CASE("CLI rejects stray positional arguments") {
 TEST_CASE("pathExists") {
   TestDir directory;
   writeTextFile(directory.file("present.txt"), "x");
-  CHECK(pathExists(directory.file("present.txt").string()));
-  CHECK_FALSE(pathExists(
-      directory.file("missing.txt").string())); // check not found path
+
+  const std::expected<bool, std::string> present =
+      pathExists(directory.file("present.txt").string());
+  REQUIRE(present.has_value());
+  CHECK(*present);
+
+  const std::expected<bool, std::string> missing =
+      pathExists(directory.file("missing.txt").string());
+  REQUIRE(missing.has_value());
+  CHECK_FALSE(*missing);
 }

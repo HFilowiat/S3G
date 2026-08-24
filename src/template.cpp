@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <expected>
 #include <map>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -23,6 +24,24 @@ std::string_view trim(std::string_view text) {
   const size_t last = text.find_last_not_of(" \t\r\n");
   return text.substr(first, last - first + 1);
 }
+
+/// @brief Decides whether a value satisfies {{#when}}.
+/// @param value Value to test.
+/// @return false for "", "false" and "0", true otherwise.
+bool isTruthy(std::string_view value) {
+  return !(value.empty() || value == "false" || value == "0");
+}
+
+/// @brief Block opening tags: token prefix, resulting node kind, error text
+/// when the key is missing.
+constexpr struct BlockTag {
+  std::string_view prefix;
+  Node::Kind kind;
+  std::string_view missingKeyError;
+} kBlockTags[]{
+    {"#when ", Node::Kind::When, "{{#when}} requires a key"},
+    {"#each ", Node::Kind::Each, "{{#each}} requires a key"},
+};
 
 /// @brief Parses nodes until the matching closing tag or end of text.
 /// @param text Template contents.
@@ -69,70 +88,43 @@ std::expected<void, tpl::ParseError> parseNodes(std::string_view text,
         trim(text.substr(open + 2, close - open - 2));
     position = close + 2;
 
-    if (token == "items") {
-      Node node;
-      node.kind = Node::Kind::ItemsSlot;
-      out.push_back(std::move(node));
-      continue;
+    if (token == "#when" || token == "#each") {
+      return std::unexpected(
+          ParseError{"{{" + std::string{token} + "}} requires a key", open});
     }
 
-    if (token == "navbar") {
-      Node node;
-      node.kind = Node::Kind::NavbarSlot;
-      out.push_back(std::move(node));
-      continue;
-    }
+    bool matchedBlock = false;
+    for (const BlockTag &tag : kBlockTags) {
+      if (!token.starts_with(tag.prefix)) {
+        continue;
+      }
 
-    if (token == "#when") {
-      return std::unexpected(ParseError{"{{#when}} requires a key", open});
-    }
-
-    if (token.starts_with("#when ")) {
-      const std::string_view name = trim(token.substr(6));
-
+      const std::string_view name = trim(token.substr(tag.prefix.size()));
       if (name.empty()) {
-        return std::unexpected(ParseError{"{{#when}} requires a key", open});
+        return std::unexpected(
+            ParseError{std::string{tag.missingKeyError}, open});
       }
 
       Node node;
-      node.kind = Node::Kind::When;
+      node.kind = tag.kind;
       node.name = std::string{name};
+      node.byteOffset = open;
 
       std::expected<void, ParseError> childResult =
-          parseNodes(text, position, "when", node.children);
+          parseNodes(text, position, trim(tag.prefix.substr(1)), node.children);
       if (!childResult) {
         return childResult;
       }
 
       out.push_back(std::move(node));
+      matchedBlock = true;
+      break;
+    }
+    if (matchedBlock) {
       continue;
     }
 
-    if (token == "#each") {
-      return std::unexpected(ParseError{"{{#each}} requires a key", open});
-    }
-
-    if (token.starts_with("#each ")) {
-      const std::string_view name = trim(token.substr(6));
-
-      if (name.empty()) {
-        return std::unexpected(ParseError{"{{#each}} requires a key", open});
-      }
-
-      Node node;
-      node.kind = Node::Kind::Each;
-      node.name = std::string{name};
-
-      std::expected<void, ParseError> childResult =
-          parseNodes(text, position, "each", node.children);
-      if (!childResult) {
-        return childResult;
-      }
-
-      out.push_back(std::move(node));
-      continue;
-    }
-
+    // TODO: Clean this up, should probably be a switch
     if (token == "/when" || token == "/each") {
       const std::string_view closing = token.substr(1);
 
@@ -154,9 +146,29 @@ std::expected<void, tpl::ParseError> parseNodes(std::string_view text,
           "unknown block tag '{{" + std::string{token} + "}}'", open});
     }
 
+    if (token == "slot") {
+      return std::unexpected(ParseError{"{{slot}} requires a name", open});
+    }
+
+    if (token.starts_with("slot ")) {
+      const std::string_view name = trim(token.substr(5));
+
+      if (name.empty()) {
+        return std::unexpected(ParseError{"{{slot}} requires a name", open});
+      }
+
+      Node node;
+      node.kind = Node::Kind::Slot;
+      node.name = std::string{name};
+      node.byteOffset = open;
+      out.push_back(std::move(node));
+      continue;
+    }
+
     Node node;
     node.kind = Node::Kind::Value;
     node.name = std::string{token};
+    node.byteOffset = open;
     out.push_back(std::move(node));
   }
 
@@ -171,19 +183,14 @@ std::expected<void, tpl::ParseError> parseNodes(std::string_view text,
 /// @brief Scope chain for value and list lookup.
 struct Scope {
   std::vector<const Frame *> stack;
-  const Frame *navbar = nullptr;
 
   /// @brief Walks the scope from innermost out to find a value.
   /// @param name Value key to find.
   /// @return The value, or nullptr if not found.
   const std::string *lookupValue(std::string_view name) const {
-    for (std::vector<const Frame *>::const_reverse_iterator iter =
-             stack.rbegin();
-         iter != stack.rend(); ++iter) {
-      const std::map<std::string, std::string> &values = (*iter)->values;
-      const std::map<std::string, std::string>::const_iterator found =
-          values.find(std::string{name});
-      if (found != values.end()) {
+    for (const Frame *frame : std::ranges::reverse_view(stack)) {
+      const auto found = frame->values.find(std::string{name});
+      if (found != frame->values.end()) {
         return &found->second;
       }
     }
@@ -194,16 +201,9 @@ struct Scope {
   /// @param name List key to look up.
   /// @return The list, or nullptr if not found.
   const std::vector<Frame> *lookupList(std::string_view name) const {
-
-    for (std::vector<const Frame *>::const_reverse_iterator iter =
-             stack.rbegin();
-         iter != stack.rend(); ++iter) {
-
-      const std::map<std::string, std::vector<Frame>> &lists = (*iter)->lists;
-      const std::map<std::string, std::vector<Frame>>::const_iterator found =
-          lists.find(std::string{name});
-
-      if (found != lists.end()) {
+    for (const Frame *frame : std::ranges::reverse_view(stack)) {
+      const auto found = frame->lists.find(std::string{name});
+      if (found != frame->lists.end()) {
         return &found->second;
       }
     }
@@ -218,14 +218,10 @@ struct Scope {
 std::expected<const std::vector<Node> *, std::string>
 frameNodes(const Frame &frame,
            const std::map<std::string, std::vector<Node>> &snippets) {
-
-  const std::map<std::string, std::vector<Node>>::const_iterator found =
-      snippets.find(frame.snippet);
-
+  const auto found = snippets.find(frame.snippet);
   if (found == snippets.end()) {
     return std::unexpected("unknown snippet '" + frame.snippet + "'");
   }
-
   return &found->second;
 }
 
@@ -255,9 +251,13 @@ renderNodes(const std::vector<Node> &nodes, const Scope &scope,
       break;
     }
 
-    case Node::Kind::ItemsSlot: {
+    case Node::Kind::Slot: {
       const Frame &current = *scope.stack.back();
-      for (const Frame &child : current.children) {
+      const auto found = current.slots.find(node.name);
+      if (found == current.slots.end()) {
+        break;
+      }
+      for (const Frame &child : found->second) {
         const std::expected<const std::vector<Node> *, std::string> childNodes =
             frameNodes(child, snippets);
         if (!childNodes) {
@@ -275,43 +275,15 @@ renderNodes(const std::vector<Node> &nodes, const Scope &scope,
       break;
     }
 
-    case Node::Kind::NavbarSlot: {
-      if (scope.navbar == nullptr) {
-        break;
-      }
-      const std::expected<const std::vector<Node> *, std::string> navbarNodes =
-          frameNodes(*scope.navbar, snippets);
-      if (!navbarNodes) {
-        return std::unexpected(navbarNodes.error());
-      }
-      const std::vector<Node> &navbarTree = *navbarNodes.value();
-      Scope navbarScope = scope;
-      navbarScope.stack.push_back(scope.navbar);
-      const std::expected<void, std::string> result =
-          renderNodes(navbarTree, navbarScope, snippets, out);
-      if (!result) {
-        return result;
-      }
-      break;
-    }
-
     case Node::Kind::When: {
       const std::string *value = scope.lookupValue(node.name);
-      if (value != nullptr && !value->empty()) {
-        const std::expected<void, std::string> result =
-            renderNodes(node.children, scope, snippets, out);
-        if (!result) {
-          return result;
-        }
-      } else {
+      bool show = value != nullptr && isTruthy(*value);
+      if (!show) {
         const std::vector<Frame> *list = scope.lookupList(node.name);
-        if (list != nullptr && !list->empty()) {
-          const std::expected<void, std::string> result =
-              renderNodes(node.children, scope, snippets, out);
-          if (!result) {
-            return result;
-          }
-        }
+        show = list != nullptr && !list->empty();
+      }
+      if (show) {
+        return renderNodes(node.children, scope, snippets, out);
       }
       break;
     }
@@ -373,9 +345,8 @@ parseTemplate(std::string_view text) {
 std::expected<void, std::string>
 renderTemplate(const std::vector<Node> &nodes, const Frame &frame,
                const std::map<std::string, std::vector<Node>> &snippets,
-               const Frame *navbar, std::string &out) {
+               std::string &out) {
   Scope scope;
-  scope.navbar = navbar;
   scope.stack.push_back(&frame);
 
   return renderNodes(nodes, scope, snippets, out);

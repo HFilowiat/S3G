@@ -11,6 +11,7 @@
 #include <glaze/json/generic_fwd.hpp>
 #include <glaze/yaml.hpp>
 #include <optional>
+#include <set>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -46,6 +47,67 @@ bool validateRelativePath(const std::filesystem::path &path,
       return false;
     }
   }
+  return true;
+}
+
+/// @brief Reads a required string mapping key.
+/// @param object Mapping to read from.
+/// @param key Key to read.
+/// @param missingError Error set when the key is absent or not a string.
+/// @param out Receives the value on success.
+/// @param error Set to missingError on failure.
+/// @return true on success, false on failure.
+bool requireString(const glz::generic::object_t &object, const char *key,
+                   const char *missingError, std::string &out,
+                   std::string &error) {
+  const auto found = object.find(key);
+  if (found == object.end() || !found->second.is_string()) {
+    error = missingError;
+    return false;
+  }
+  out = found->second.get<std::string>();
+  return true;
+}
+
+/// @brief Reads an optional string mapping key when present.
+/// @param object Mapping to read from.
+/// @param key Key to read.
+/// @param typeError Error set when the value is present but not a string.
+/// @param out Receives the value when present; untouched otherwise.
+/// @param error Set to typeError on failure.
+/// @return true on success or absence, false on failure.
+bool getString(const glz::generic::object_t &object, const char *key,
+               const char *typeError, std::string &out, std::string &error) {
+  const auto found = object.find(key);
+  if (found == object.end()) {
+    return true;
+  }
+  if (!found->second.is_string()) {
+    error = typeError;
+    return false;
+  }
+  out = found->second.get<std::string>();
+  return true;
+}
+
+/// @brief Reads an optional boolean mapping key when present.
+/// @param object Mapping to read from.
+/// @param key Key to read.
+/// @param typeError Error set when the value is present but not a boolean.
+/// @param out Receives the value when present; untouched otherwise.
+/// @param error Set to typeError on failure.
+/// @return true on success or absence, false on failure.
+bool getBool(const glz::generic::object_t &object, const char *key,
+             const char *typeError, bool &out, std::string &error) {
+  const auto found = object.find(key);
+  if (found == object.end()) {
+    return true;
+  }
+  if (!found->second.is_boolean()) {
+    error = typeError;
+    return false;
+  }
+  out = found->second.get<bool>();
   return true;
 }
 
@@ -91,14 +153,10 @@ bool convertListEntry(const glz::generic &node, ListEntry &out,
 
   const glz::generic::object_t &object = node.get<glz::generic::object_t>();
 
-  if (object.contains("name")) {
-    if (!object.at("name").is_string()) {
-      error = "list entry key 'name' must be a string";
-      return false;
-    }
-    out.name = object.at("name").get<std::string>();
-  } else {
-    out.name.clear();
+  out.name.clear();
+  if (!getString(object, "name", "list entry key 'name' must be a string",
+                 out.name, error)) {
+    return false;
   }
 
   if (object.contains("data")) {
@@ -126,6 +184,47 @@ bool convertListEntry(const glz::generic &node, ListEntry &out,
 /// @param out Element to fill in.
 /// @param error Set to a description of the problem on failure.
 /// @return true on success, false on failure.
+/// @brief Slot names the generator fills itself; configs may not use them.
+const std::set<std::string> &reservedSlotNames() {
+  static const std::set<std::string> names{"body", "navbar", "navLinks"};
+  return names;
+}
+
+bool convertElement(const glz::generic &node, Element &out, std::string &error);
+
+/// @brief Converts a YAML slots mapping into named element groups.
+/// @param node YAML node expected to be a mapping of names to element lists.
+/// @param out Slot map to fill in.
+/// @param error Set to a description of the problem on failure.
+/// @return true on success, false on failure.
+bool convertSlots(const glz::generic &node,
+                  std::map<std::string, std::vector<Element>> &out,
+                  std::string &error) {
+  if (!node.is_object()) {
+    error = "key 'slots' must be a mapping of slot names to element lists";
+    return false;
+  }
+  for (const std::pair<std::string, glz::generic> &entry :
+       node.get<glz::generic::object_t>()) {
+    if (reservedSlotNames().contains(entry.first)) {
+      error = "slot name '" + entry.first + "' is reserved";
+      return false;
+    }
+    if (!entry.second.is_array()) {
+      error = "slot '" + entry.first + "' must be a list of elements";
+      return false;
+    }
+    for (const glz::generic &item : entry.second.get<glz::generic::array_t>()) {
+      Element converted;
+      if (!convertElement(item, converted, error)) {
+        return false;
+      }
+      out[entry.first].push_back(std::move(converted));
+    }
+  }
+  return true;
+}
+
 bool convertElement(const glz::generic &node, Element &out,
                     std::string &error) {
   if (!node.is_object()) {
@@ -133,11 +232,10 @@ bool convertElement(const glz::generic &node, Element &out,
     return false;
   }
   const glz::generic::object_t &object = node.get<glz::generic::object_t>();
-  if (!object.contains("snippet") || !object.at("snippet").is_string()) {
-    error = "element requires string key 'snippet'";
+  if (!requireString(object, "snippet", "element requires string key 'snippet'",
+                     out.snippet, error)) {
     return false;
   }
-  out.snippet = object.at("snippet").get<std::string>();
 
   for (const std::pair<std::string, glz::generic> &entry : object) {
     const std::string &key = entry.first;
@@ -145,25 +243,12 @@ bool convertElement(const glz::generic &node, Element &out,
     if (key == "snippet") {
       continue;
     }
-    if (key == "items") {
-      if (!value.is_array()) {
-        error = "element key 'items' must be a list";
+    if (key == "slots") {
+      if (!convertSlots(value, out.slots, error)) {
         return false;
       }
-      const std::vector<glz::generic> &children =
-          value.get<glz::generic::array_t>();
-      std::vector<Element> converted;
-      for (const glz::generic &child : children) {
-        Element element;
-        if (!convertElement(child, element, error)) {
-          return false;
-        }
-        converted.push_back(std::move(element));
-      }
-      out.items = std::move(converted);
       continue;
     }
-
     if (key == "lists") {
       if (!value.is_object()) {
         error =
@@ -193,9 +278,10 @@ bool convertElement(const glz::generic &node, Element &out,
           entries.push_back(std::move(entry));
         }
 
-        if (!entries.empty()) {
-          converted[listName] = std::move(entries);
-        }
+        // Keep empty lists registered under their name so template soundness
+        // checking can see the reference is provided; #each/#when already
+        // render nothing for an empty list.
+        converted[listName] = std::move(entries);
       }
 
       if (!converted.empty()) {
@@ -265,38 +351,28 @@ bool convertPage(const glz::generic &node, Page &out, std::string &error) {
 
   const glz::generic::object_t &object = node.get<glz::generic::object_t>();
 
-  if (!object.contains("path") || !object.at("path").is_string()) {
-    error = "page requires string key 'path'";
+  if (!requireString(object, "path", "page requires string key 'path'",
+                     out.path, error)) {
     return false;
   }
-
-  out.path = object.at("path").get<std::string>();
 
   if (!validateRelativePath(out.path, "page path", error)) {
     return false;
   }
 
-  if (!object.contains("title") || !object.at("title").is_string()) {
-    error = "page requires string key 'title'";
+  if (!requireString(object, "title", "page requires string key 'title'",
+                     out.title, error)) {
     return false;
   }
 
-  out.title = object.at("title").get<std::string>();
-
-  if (object.contains("date")) {
-    if (!object.at("date").is_string()) {
-      error = "page key 'date' must be a string";
-      return false;
-    }
-    out.date = object.at("date").get<std::string>();
+  if (!getString(object, "date", "page key 'date' must be a string", out.date,
+                 error)) {
+    return false;
   }
-
-  if (object.contains("description")) {
-    if (!object.at("description").is_string()) {
-      error = "page key 'description' must be a string";
-      return false;
-    }
-    out.description = object.at("description").get<std::string>();
+  if (!getString(object, "description",
+                 "page key 'description' must be a string", out.description,
+                 error)) {
+    return false;
   }
 
   if (!object.contains("elements") || !object.at("elements").is_array()) {
@@ -320,6 +396,28 @@ bool convertPage(const glz::generic &node, Page &out, std::string &error) {
     out.elements.push_back(std::move(converted));
   }
 
+  if (object.contains("slots")) {
+    if (!convertSlots(object.at("slots"), out.slots, error)) {
+      return false;
+    }
+  }
+
+  // NOTE: Extra scalar keys become page-level template values, to copy how
+  // unknown element keys behave.
+  for (const std::pair<std::string, glz::generic> &entry : object) {
+    const std::string &key = entry.first;
+    if (key == "path" || key == "title" || key == "date" ||
+        key == "description" || key == "elements" || key == "slots") {
+      continue;
+    }
+    if (!isScalar(entry.second)) {
+      error =
+          "page key '" + key + "' must be a scalar (string, number, boolean)";
+      return false;
+    }
+    out.values[key] = scalarToString(entry.second);
+  }
+
   return true;
 }
 
@@ -340,40 +438,30 @@ bool convertSiteConfig(const glz::generic &node, SiteConfig &out,
   for (const std::pair<std::string, glz::generic> &entry : object) {
     const std::string &key = entry.first;
     if (key != "title" && key != "url" && key != "nav" && key != "pages" &&
-        key != "jsonLd" && key != "openGraph") {
+        key != "jsonLd" && key != "openGraph" && key != "slots") {
       error = "unknown config key '" + key + "'";
       return false;
     }
   }
 
-  if (!object.contains("title") || !object.at("title").is_string()) {
-    error = "config requires string key 'title'";
+  if (!requireString(object, "title", "config requires string key 'title'",
+                     out.title, error)) {
     return false;
   }
-  out.title = object.at("title").get<std::string>();
 
-  if (object.contains("url")) {
-    if (!object.at("url").is_string()) {
-      error = "config key 'url' must be a string";
-      return false;
-    }
-    out.url = object.at("url").get<std::string>();
+  if (!getString(object, "url", "config key 'url' must be a string", out.url,
+                 error)) {
+    return false;
   }
 
-  if (object.contains("jsonLd")) {
-    if (!object.at("jsonLd").is_boolean()) {
-      error = "config key 'jsonLd' must be a boolean";
-      return false;
-    }
-    out.jsonLd = object.at("jsonLd").get<bool>();
+  if (!getBool(object, "jsonLd", "config key 'jsonLd' must be a boolean",
+               out.jsonLd, error)) {
+    return false;
   }
 
-  if (object.contains("openGraph")) {
-    if (!object.at("openGraph").is_boolean()) {
-      error = "config key 'openGraph' must be a boolean";
-      return false;
-    }
-    out.openGraph = object.at("openGraph").get<bool>();
+  if (!getBool(object, "openGraph", "config key 'openGraph' must be a boolean",
+               out.openGraph, error)) {
+    return false;
   }
 
   if (object.contains("nav")) {
@@ -388,6 +476,12 @@ bool convertSiteConfig(const glz::generic &node, SiteConfig &out,
         return false;
       }
       out.nav.push_back(std::move(converted));
+    }
+  }
+
+  if (object.contains("slots")) {
+    if (!convertSlots(object.at("slots"), out.slots, error)) {
+      return false;
     }
   }
 

@@ -21,9 +21,9 @@ struct ListEntry {
 struct Element {
   std::string snippet;
   std::map<std::string, std::string> values;
-  std::optional<std::vector<Element>> items;
   std::optional<std::map<std::string, std::vector<ListEntry>>> lists;
   std::optional<std::string> from;
+  std::map<std::string, std::vector<Element>> slots;
 };
 
 struct Page {
@@ -31,6 +31,8 @@ struct Page {
   std::string title;
   std::string date;
   std::string description;
+  std::map<std::string, std::string> values;
+  std::map<std::string, std::vector<Element>> slots;
   std::vector<Element> elements;
 };
 
@@ -41,6 +43,7 @@ struct SiteConfig {
   std::vector<Page> pages;
   bool jsonLd{false};
   bool openGraph{false};
+  std::map<std::string, std::vector<Element>> slots;
 };
 
 struct LinkCheckResult {
@@ -65,11 +68,32 @@ struct DoctorIssue {
   std::string message;
 };
 
-struct DoctorReport {
+/// @brief One template soundness finding.
+struct SoundnessWarning {
+  std::string snippet{}; /// Snippet stem, is empty for config-derived findings.
+  size_t line{0};        /// 0 when unknown.
+  size_t column{0};      /// 0 when unknown.
+  std::string name{};    /// Value or list name involved.
+  bool missing{true};    /// true when referenced but never provided.
+  bool isSlot{false};    /// Finding concerns a {{slot name}} structural slot.
+  std::string hint{};    /// Optional context appended by the place that
+                         /// reportered the error.
+};
+
+/// @brief Findings gathered once and shared by the build path and doctor.
+struct AuditReport {
   std::vector<LinkCheckResult> brokenLinks;
   std::vector<MetadataWarning> metadataWarnings;
+  std::vector<SoundnessWarning> soundnessWarnings;
+};
+
+struct DoctorReport {
+  AuditReport audit; /// Config/template findings from runAudit.
   std::vector<DoctorIssue> accessibilityIssues;
   int linkErrorCount{0};
   int metadataWarningCount{0};
-  int accessibilityErrorCount{0};
+  int accessibilityErrorCount{
+      0}; /// Only IssueSeverity::Error issues, any of those fail the build
+  int accessibilityWarningCount{
+      0}; /// Warning and info issues, those don't cause the build to fail
 };

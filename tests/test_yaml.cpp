@@ -41,9 +41,10 @@ pages:
     elements:
       - snippet: card
         name: Hello
-        items:
-          - snippet: item
-            label: First
+        slots:
+          items:
+            - snippet: item
+              label: First
 )");
   REQUIRE(site.has_value());
 
@@ -61,10 +62,94 @@ pages:
   const Element &element = page.elements[0];
   CHECK(element.snippet == "card");
   CHECK(element.values.at("name") == "Hello");
-  REQUIRE(element.items.has_value());
-  REQUIRE(element.items->size() == 1);
-  CHECK(element.items->at(0).snippet == "item");
-  CHECK(element.items->at(0).values.at("label") == "First");
+  REQUIRE(element.slots.contains("items"));
+  REQUIRE(element.slots.at("items").size() == 1);
+  CHECK(element.slots.at("items")[0].snippet == "item");
+  CHECK(element.slots.at("items")[0].values.at("label") == "First");
+}
+
+TEST_CASE("parseConfig parses slots on elements, pages and the site") {
+  const std::expected<SiteConfig, std::string> site = parse(R"(
+title: Site
+slots:
+  footer:
+    - snippet: note
+      text: shared
+pages:
+  - path: index.html
+    title: Home
+    slots:
+      banner:
+        - snippet: note
+          text: shell
+    elements:
+      - snippet: card
+        slots:
+          inner:
+            - snippet: note
+              text: nested
+)");
+  REQUIRE(site.has_value());
+
+  REQUIRE(site->slots.contains("footer"));
+  REQUIRE(site->slots.at("footer").size() == 1);
+  CHECK(site->slots.at("footer")[0].snippet == "note");
+  CHECK(site->slots.at("footer")[0].values.at("text") == "shared");
+
+  REQUIRE(site->pages[0].slots.contains("banner"));
+  REQUIRE(site->pages[0].slots.at("banner").size() == 1);
+  CHECK(site->pages[0].slots.at("banner")[0].values.at("text") == "shell");
+
+  const Element &card = site->pages[0].elements[0];
+  REQUIRE(card.slots.contains("inner"));
+  REQUIRE(card.slots.at("inner").size() == 1);
+  CHECK(card.slots.at("inner")[0].values.at("text") == "nested");
+}
+
+TEST_CASE("parseConfig rejects invalid slots") {
+  expectRejected("reserved slot name body", R"(title: x
+pages:
+  - path: i.html
+    title: t
+    slots:
+      body:
+        - snippet: a
+)");
+  expectRejected("reserved slot name navbar", R"(title: x
+slots:
+  navbar:
+    - snippet: a
+pages:
+  - path: i.html
+    title: t
+    elements:
+      - snippet: a
+)");
+  expectRejected("reserved slot name navLinks", R"(title: x
+pages:
+  - path: i.html
+    title: t
+    elements:
+      - snippet: a
+        slots:
+          navLinks:
+            - snippet: b
+)");
+  expectRejected("slots not a mapping", R"(title: x
+pages:
+  - path: i.html
+    title: t
+    elements:
+      - snippet: a
+        slots: notalist
+)");
+  expectRejected("slot not a list", R"(title: x
+pages:
+  - path: i.html
+    title: t
+    slots:
+      banner: notalist
+)");
 }
 
 // NOTE: The R"()" text blocks make this harder to read than it should be.
@@ -90,6 +175,48 @@ pages:
   CHECK(values.at("count") == "12");
   CHECK(values.at("ratio") == "1");
   CHECK(values.at("visible") == "true");
+}
+
+TEST_CASE("parseConfig keeps custom page fields as template values") {
+  const std::expected<SiteConfig, std::string> site = parse(R"(
+title: Site
+pages:
+  - path: index.html
+    title: Home
+    author: Alice
+    year: 2026
+    elements:
+      - snippet: card
+)");
+  REQUIRE(site.has_value());
+
+  const std::map<std::string, std::string> &values = site->pages[0].values;
+  REQUIRE(values.size() == 2);
+  CHECK(values.at("author") == "Alice");
+  CHECK(values.at("year") == "2026");
+}
+
+TEST_CASE("parseConfig rejects non-scalar custom page fields") {
+  expectRejected("mapping page field", R"(title: Site
+pages:
+  - path: index.html
+    title: Home
+    author:
+      name: Alice
+    elements:
+      - snippet: card
+)");
+
+  expectRejected("list page field", R"(title: Site
+pages:
+  - path: index.html
+    title: Home
+    tags:
+      - one
+      - two
+    elements:
+      - snippet: card
+)");
 }
 
 TEST_CASE("parseConfig allows missing nav") {
@@ -239,15 +366,6 @@ pages:
       - snippet: a
         nested:
           deep: value
-)");
-
-  expectRejected("items not a list", R"(title: x
-pages:
-  - path: i.html
-    title: t
-    elements:
-      - snippet: a
-        items: notalist
 )");
 }
 
@@ -425,7 +543,7 @@ pages:
   CHECK(lists.at("tags")[0].data.at("label") == "C++");
 }
 
-TEST_CASE("parseConfig omits empty lists") {
+TEST_CASE("parseConfig keeps empty list names") {
   const std::expected<SiteConfig, std::string> site = parse(R"(
 title: Site
 pages:
@@ -438,8 +556,12 @@ pages:
 )");
   REQUIRE(site.has_value());
 
+  // Names of empty lists survive so soundness checking can match {{#each}}
+  // references against them; the renderer treats them as empty.
   const Element &element = site->pages[0].elements[0];
-  CHECK_FALSE(element.lists.has_value());
+  REQUIRE(element.lists.has_value());
+  REQUIRE(element.lists->contains("empty"));
+  CHECK(element.lists->at("empty").empty());
 }
 
 TEST_CASE("parseConfig rejects invalid lists") {
