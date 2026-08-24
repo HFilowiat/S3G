@@ -49,7 +49,7 @@
   <main>
     <h1>Config Reference</h1>
 <section>
-  <p>Everything about your site lives in a single YAML file. One thing to keep in mind: all paths are relative to wherever you run s3g from.</p>
+  <p>Site structure in S3G is meant to be defined mainly by the YAML config file.</p>
 <h2>Site metadata</h2>
 <pre><code class="language-yaml">title: My Site
 url: https://example.com
@@ -71,7 +71,7 @@ url: https://example.com
 <tr>
 <td><code>url</code></td>
 <td>No</td>
-<td>Site base URL. Needed for JSON-LD structured data when <code>jsonLd</code> is enabled. If you&#39;re going to use JSON-LD you should set this; otherwise the structured data won&#39;t have a proper URL.</td>
+<td>Site base URL. Used by JSON-LD to build each page&#39;s URL when it&#39;s set.</td>
 </tr>
 </tbody>
 </table>
@@ -91,17 +91,16 @@ openGraph: true
 <tr>
 <td><code>jsonLd</code></td>
 <td><code>false</code></td>
-<td>Inject a <code>&lt;script type=&quot;application/ld+json&quot;&gt;</code> block into each page. Uses <code>date</code>, <code>description</code>, and <code>url</code> when present. <code>page.html</code> must contain a <code>{{jsonLd}}</code> placeholder when this field is set to <code>true</code>.</td>
+<td>Injects a <code>&lt;script type=&quot;application/ld+json&quot;&gt;</code> block into each page. Always sets <code>name</code> from the page title, and uses <code>description</code>, <code>url</code>, and <code>date</code> when present. <code>page.html</code> must contain a <code>{{jsonLd}}</code> placeholder when this field is set to <code>true</code>.</td>
 </tr>
 <tr>
 <td><code>openGraph</code></td>
 <td><code>false</code></td>
-<td>Inject <code>&lt;meta property=&quot;og:...&quot;&gt;</code> tags into each page. Uses <code>title</code> and <code>description</code>. <code>page.html</code> must contain an <code>{{openGraph}}</code> placeholder when this field is set to <code>true</code>.</td>
+<td>Injects <code>&lt;meta property=&quot;og:...&quot;&gt;</code> tags into each page. Uses <code>title</code> and <code>description</code> when present, and always emits <code>og:type=website</code>. <code>page.html</code> must contain an <code>{{openGraph}}</code> placeholder when this field is set to <code>true</code>.</td>
 </tr>
 </tbody>
 </table>
-<p>I&#39;d recommend enabling both if you care about SEO. They won&#39;t hurt anything if you don&#39;t need them, but they will help search engines understand your pages.</p>
-<p>If you enable <code>jsonLd</code> or <code>openGraph</code>, make sure <code>page.html</code> contains the corresponding <code>{{jsonLd}}</code> or <code>{{openGraph}}</code> placeholders. Running <code>--doctor</code> will warn you if they&#39;re missing.</p>
+<p>If you enable <code>jsonLd</code> or <code>openGraph</code>, make sure your snippets reference the corresponding <code>{{jsonLd}}</code> or <code>{{openGraph}}</code> placeholders somewhere. This is reported by <code>--doctor</code> as an enabled but unreferenced value (template soundness finding), with a hint naming the placeholder you need.</p>
 <h2>Navigation</h2>
 <pre><code class="language-yaml">nav:
   - text: Home
@@ -131,12 +130,13 @@ openGraph: true
 </tr>
 </tbody>
 </table>
-<p>Navigation is rendered by the <code>{{navbar}}</code> slot in <code>page.html</code>.</p>
+<p>Entries accept only these two keys and anything else is rejected.</p>
+<p>Navigation is rendered through the reserved <code>navbar</code> slot: <code>page.html</code> places <code>{{slot navbar}}</code>, and the generator fills it with the <code>navbar</code> snippet whose own <code>{{slot navLinks}}</code> receives one <code>link</code> snippet per entry.</p>
 <h2>Required snippets</h2>
 <p>A few names are reserved and have special meaning:</p>
 <ul>
-<li><code>page</code> is required. It acts as the outer wrapper for every page. Must contain <code>{{items}}</code> and <code>{{navbar}}</code>.</li>
-<li><code>navbar</code> is required if <code>nav</code> has entries. Renders the navigation bar. Must contain <code>{{items}}</code>.</li>
+<li><code>page</code> is required. It acts as the outer wrapper for every page. Must contain <code>{{slot body}}</code> and should contain <code>{{slot navbar}}</code>.</li>
+<li><code>navbar</code> is required if <code>nav</code> has entries. Renders the navigation bar. Must contain <code>{{slot navLinks}}</code>.</li>
 <li><code>link</code> is required if <code>nav</code> has entries. Renders each navigation link with <code>{{text}}</code> and <code>{{href}}</code>.</li>
 </ul>
 <h2>Pages</h2>
@@ -160,7 +160,7 @@ openGraph: true
 <tr>
 <td><code>path</code></td>
 <td>Yes</td>
-<td>Output filename (e.g. <code>about.html</code>). Must be unique across pages and end in <code>.html</code> or <code>.htm</code>.</td>
+<td>Output filename (e.g. <code>about.html</code>). Must be unique across pages, end in <code>.html</code> or <code>.htm</code>, and must be relative without any <code>..</code> components.</td>
 </tr>
 <tr>
 <td><code>title</code></td>
@@ -170,20 +170,21 @@ openGraph: true
 <tr>
 <td><code>date</code></td>
 <td>No</td>
-<td>ISO date string. Used in JSON-LD structured data and available as <code>{{date}}</code> in templates.</td>
+<td>ISO date string. Used in JSON-LD and available as <code>{{date}}</code> in templates.</td>
 </tr>
 <tr>
 <td><code>description</code></td>
 <td>No</td>
-<td>Page description. Used in JSON-LD and OpenGraph meta tags, available as <code>{{description}}</code> in templates.</td>
+<td>Page description. Used in JSON-LD and OpenGraph, available as <code>{{description}}</code> in templates.</td>
 </tr>
 <tr>
 <td><code>elements</code></td>
 <td>Yes</td>
-<td>List of elements that make up the page body.</td>
+<td>List of elements that make up the page body, and must not be empty.</td>
 </tr>
 </tbody>
 </table>
+<p>Like elements, pages accept extra scalar keys. <code>author: Name</code> under a page makes <code>{{author}}</code> available to every element on that page. Non-scalar extras (maps, lists) are rejected during parsing. If an extra key collides with a name the generator injects, the generator value is kept: <code>siteTitle</code> is always replaced, and <code>jsonLd</code>/<code>openGraph</code> are replaced whenever their features are enabled.</p>
 <h2>Elements</h2>
 <p>Each element selects a snippet and provides its content:</p>
 <pre><code class="language-yaml">- snippet: card
@@ -206,9 +207,9 @@ openGraph: true
 <td>Name of the template snippet (filename without <code>.html</code>).</td>
 </tr>
 <tr>
-<td><code>items</code></td>
+<td><code>slots</code></td>
 <td>No</td>
-<td>Nested child elements rendered into <code>{{items}}</code>.</td>
+<td>Named groups of nested elements rendered into matching <code>{{slot name}}</code> markers.</td>
 </tr>
 <tr>
 <td><code>lists</code></td>
@@ -222,7 +223,30 @@ openGraph: true
 </tr>
 </tbody>
 </table>
-<p>Any key you throw on an element (other than the reserved ones) becomes a template variable. So if you write <code>title: Fast</code>, you get <code>{{title}}</code> inside your snippet.</p>
+<p>Any extra scalar key (string, number, or boolean) on an element becomes a template variable. So if you write <code>title: Fast</code>, you get <code>{{title}}</code> inside your snippet. Non-scalar values are rejected during parsing.</p>
+<h2>Slots</h2>
+<p>Slots compose layouts. An element can fill another element&#39;s slots, a page can define shell slots, and the top level of the config can define slots shared by every page:</p>
+<pre><code class="language-yaml">title: Site
+slots:
+  footer:
+    - snippet: note
+      text: Shared footer note
+pages:
+  - path: index.html
+    title: Home
+    slots:
+      banner:
+        - snippet: note
+          text: Only on the homepage
+    elements:
+      - snippet: section
+        title: Features
+        slots:
+          items:
+            - snippet: card
+              title: Fast
+</code></pre>
+<p>The names <code>body</code>, <code>navbar</code> and <code>navLinks</code> are reserved for the generator and rejected in configs. <code>body</code> is where a page&#39;s <code>elements</code> land inside <code>page.html</code>.</p>
 <h2>Lists</h2>
 <p>Lists are used with <code>{{#each}}</code> loops. You can define them under <code>lists</code> on an element:</p>
 <pre><code class="language-yaml">- snippet: featureList
@@ -233,7 +257,7 @@ openGraph: true
       - data:
           text: Second feature
 </code></pre>
-<p>Each entry has a <code>data</code> map, its keys become <code>{{key}}</code> values inside the loop. You can also add an optional <code>name</code> field if you need it.</p>
+<p>Each entry has a <code>data</code> map, its keys become <code>{{key}}</code> values inside the loop. A list can also have an optional <code>name</code> field.</p>
 <h2>YAML reuse</h2>
 <p>The config is real YAML, so anchors and aliases work:</p>
 <pre><code class="language-yaml">- snippet: hero
@@ -241,14 +265,14 @@ openGraph: true
 - snippet: footer
   text: *tagline
 </code></pre>
-<p>Good for repeated values, but not much else. See the <a href="https://stephenberry.github.io/glaze/yaml/">glaze YAML documentation</a> for parser limitations; it&#39;s not full YAML 1.2</p>
+<p>This is good for repeated values, but not much else. See the <a href="https://stephenberry.github.io/glaze/yaml/">glaze YAML documentation</a> for parser limitations; it&#39;s not full YAML 1.2</p>
 
 </section>
 
   </main>
   <footer>
     <p>A small static site generator written in C++23.</p>
-    <p>Generated with <a href="https://codeberg.org/hfilowiat/s3g">S3G</a>. Styled with <a href="https://simplecss.org">Simple.css</a>.</p>
+    <p>Generated with <a href="https://codeberg.org/Fifrok/S3G">S3G</a>. Styled with <a href="https://simplecss.org">Simple.css</a>.</p>
   </footer>
 </body>
 </html>
