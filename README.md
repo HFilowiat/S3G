@@ -98,8 +98,6 @@ Pass `--quiet` to suppress progress output (errors and warnings still print to s
 
 Run `./build/debug/s3g --help` for the full option list.
 
-The `site/` directory in this repository is built from the project's own docs — a working example of S3G generating a documentation site.
-
 ## YAML reuse
 
 The config is parsed as real YAML, so anchors and aliases work for reusing values without duplicating them:
