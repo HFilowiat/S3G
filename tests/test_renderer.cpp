@@ -676,7 +676,7 @@ TEST_CASE("generateSite lets generated values win over page fields") {
   CHECK(output.find("Impostor") == std::string::npos);
 }
 
-TEST_CASE("generateSite passes a custom jsonLd value through when disabled") {
+TEST_CASE("generateSite escapes a custom jsonLd value when disabled") {
   TestDir templatesDirectory;
   writeTextFile(
       templatesDirectory.file("page.html"),
@@ -699,7 +699,9 @@ TEST_CASE("generateSite passes a custom jsonLd value through when disabled") {
                        ensureProseDir(outputDirectory)));
 
   const std::string output = readTextFile(outputDirectory.file("index.html"));
-  CHECK(output.find("<script>custom</script>") != std::string::npos);
+  CHECK(output.find("<script>custom</script>") == std::string::npos);
+  CHECK(output.find("&lt;script&gt;custom&lt;/script&gt;") !=
+        std::string::npos);
 }
 
 TEST_CASE("generateSite overrides a custom jsonLd value when enabled") {
@@ -1023,4 +1025,160 @@ TEST_CASE("serializeSiteFrames is deterministic and structured") {
   CHECK(first.find("page 0 index.html\n") != std::string::npos);
   CHECK(first.find("\nnavbar\n") != std::string::npos);
   CHECK(first.find("href = \"index.html\"\n") != std::string::npos);
+}
+
+TEST_CASE("generateSite escapes special characters in element values") {
+  TestDir templatesDirectory;
+  writeDefaultSnippets(templatesDirectory);
+
+  SiteConfig site = minimalSite();
+  site.pages[0].elements[0].values["name"] = "<b>&\"'</b>";
+
+  TestDir outputDirectory;
+
+  REQUIRE(generateSite(
+      site, requireSnippets(defaultSnippetPaths(templatesDirectory)),
+      outputDirectory.path(), ensureProseDir(outputDirectory)));
+
+  const std::string output = readTextFile(outputDirectory.file("index.html"));
+  CHECK(output.find("&lt;b&gt;&amp;&quot;&#39;&lt;/b&gt;") !=
+        std::string::npos);
+  CHECK(output.find("<b>&\"'</b>") == std::string::npos);
+}
+
+TEST_CASE("generateSite escapes special characters in nav values") {
+  TestDir templatesDirectory;
+  writeDefaultSnippets(templatesDirectory);
+
+  SiteConfig site = minimalSite();
+  site.nav.push_back(NavLink{"A & B", "x?y=1&z=<2>"});
+
+  TestDir outputDirectory;
+
+  REQUIRE(generateSite(
+      site, requireSnippets(defaultSnippetPaths(templatesDirectory)),
+      outputDirectory.path(), ensureProseDir(outputDirectory)));
+
+  const std::string output = readTextFile(outputDirectory.file("index.html"));
+  CHECK(output.find("A &amp; B") != std::string::npos);
+  CHECK(output.find("href=\"x?y=1&amp;z=&lt;2&gt;\"") != std::string::npos);
+}
+
+TEST_CASE("generateSite escapes page and site scalar fields") {
+  TestDir templatesDirectory;
+  writeTextFile(templatesDirectory.file("page.html"),
+                R"(<html><body>[{{siteTitle}}][{{title}}][{{date}}]"
+                R"([{{description}}]{{slot body}}</body></html>)");
+
+  SiteConfig site;
+  site.title = "Site <&>";
+
+  Page page;
+  page.path = "index.html";
+  page.title = "Home \"quote\"";
+  page.date = "2026-01-01";
+  page.description = "a<b>";
+  site.pages.push_back(page);
+
+  TestDir outputDirectory;
+  std::vector<std::filesystem::path> templates = {
+      templatesDirectory.file("page.html")};
+
+  REQUIRE(generateSite(site, requireSnippets(templates), outputDirectory.path(),
+                       ensureProseDir(outputDirectory)));
+
+  const std::string output = readTextFile(outputDirectory.file("index.html"));
+  CHECK(output.find("[Site &lt;&amp;&gt;]") != std::string::npos);
+  CHECK(output.find("[Home &quot;quote&quot;]") != std::string::npos);
+  CHECK(output.find("[2026-01-01]") != std::string::npos);
+  CHECK(output.find("[a&lt;b&gt;]") != std::string::npos);
+}
+
+TEST_CASE("generateSite escapes list data and names") {
+  TestDir templatesDirectory;
+  writeTextFile(templatesDirectory.file("page.html"),
+                R"(<html><body>{{slot body}}</body></html>)");
+  writeTextFile(templatesDirectory.file("list.html"),
+                R"({{#each posts}}<div>{{name}}:{{title}}</div>{{/each}})");
+
+  SiteConfig site;
+  site.title = "Site";
+
+  Page page;
+  page.path = "index.html";
+  page.title = "Home";
+
+  Element element;
+  element.snippet = "list";
+  element.lists = std::map<std::string, std::vector<ListEntry>>{
+      {"posts", {ListEntry{"<N&", {{"title", "<x>"}}}}}};
+  page.elements.push_back(std::move(element));
+  site.pages.push_back(std::move(page));
+
+  TestDir outputDirectory;
+  const std::vector<std::filesystem::path> templates = {
+      templatesDirectory.file("page.html"),
+      templatesDirectory.file("list.html")};
+
+  REQUIRE(generateSite(site, requireSnippets(templates), outputDirectory.path(),
+                       ensureProseDir(outputDirectory)));
+
+  const std::string output = readTextFile(outputDirectory.file("index.html"));
+  CHECK(output.find("<div>&lt;N&amp;:&lt;x&gt;</div>") != std::string::npos);
+  CHECK(output.find("<div><N&:<x></div>") == std::string::npos);
+}
+
+TEST_CASE("generateSite escapes a user-authored prose value without from") {
+  TestDir templatesDirectory;
+  writeTextFile(templatesDirectory.file("page.html"),
+                R"(<html><body>{{slot body}}</body></html>)");
+  writeTextFile(templatesDirectory.file("prose.html"), R"({{prose}})");
+
+  SiteConfig site;
+  site.title = "Site";
+
+  Page page;
+  page.path = "index.html";
+  page.title = "Home";
+
+  Element element;
+  element.snippet = "prose";
+  element.values["prose"] = "<b>raw</b>";
+  page.elements.push_back(std::move(element));
+  site.pages.push_back(std::move(page));
+
+  TestDir outputDirectory;
+  const std::vector<std::filesystem::path> templates = {
+      templatesDirectory.file("page.html"),
+      templatesDirectory.file("prose.html")};
+
+  REQUIRE(generateSite(site, requireSnippets(templates), outputDirectory.path(),
+                       ensureProseDir(outputDirectory)));
+
+  const std::string output = readTextFile(outputDirectory.file("index.html"));
+  CHECK(output.find("&lt;b&gt;raw&lt;/b&gt;") != std::string::npos);
+  CHECK(output.find("<b>raw</b>") == std::string::npos);
+}
+
+TEST_CASE("generateSite rebuilds over an existing rendered page") {
+  TestDir templatesDirectory;
+  writeDefaultSnippets(templatesDirectory);
+
+  SiteConfig site = minimalSite();
+  site.nav.push_back(NavLink{"Home", "index.html"});
+
+  const SnippetSet snippets =
+      requireSnippets(defaultSnippetPaths(templatesDirectory));
+
+  TestDir outputDirectory;
+  const std::filesystem::path proseDir = ensureProseDir(outputDirectory);
+
+  REQUIRE(generateSite(site, snippets, outputDirectory.path(), proseDir));
+
+  site.pages[0].title = "Renamed";
+  REQUIRE(generateSite(site, snippets, outputDirectory.path(), proseDir));
+
+  const std::string output = readTextFile(outputDirectory.file("index.html"));
+  CHECK(output.find("Site - Renamed") != std::string::npos);
+  CHECK(output.find("Site - Home") == std::string::npos);
 }
