@@ -72,11 +72,12 @@ buildElementFrame(const Element &element, tpl::Frame &out,
     const std::filesystem::path proseDirectoryCanonical =
         std::filesystem::weakly_canonical(proseDirectory);
 
-    const std::string proseDirStr = proseDirectoryCanonical.string();
-    const std::string prosePathStr = prosePathCanonical.string();
+    const std::string proseDirStr = proseDirectoryCanonical.generic_string();
+    const std::string prosePathStr = prosePathCanonical.generic_string();
     if (!prosePathStr.starts_with(proseDirStr) ||
         (prosePathStr.size() > proseDirStr.size() &&
-         prosePathStr[proseDirStr.size()] != '/')) {
+         prosePathStr[proseDirStr.size()] !=
+             '/')) { // generic_string guarantees / even on Windows
       return std::unexpected("prose path '" + *element.from +
                              "' escapes --prose directory");
     }
@@ -127,6 +128,19 @@ std::expected<void, std::string> writeFile(const std::filesystem::path &path,
   }
 
   std::error_code ec;
+
+#ifdef _WIN32
+  // std::filesystem::rename on MSVC doesn't overwrite, so a rebuild fails
+  // unless the stale page is removed first.
+  if (std::filesystem::exists(path, ec) && !ec) {
+    if (!std::filesystem::remove(path, ec)) {
+      std::error_code removeEc;
+      std::filesystem::remove(tempPath, removeEc);
+      return std::unexpected("can't replace existing page at " + path.string() +
+                             ": " + ec.message());
+    }
+  }
+#endif // _WIN32
   std::filesystem::rename(tempPath, path, ec);
   if (ec) {
     std::error_code removeEc;
