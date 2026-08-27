@@ -41,10 +41,12 @@ So far no builds are provided, you need to compile this project yourself. I plan
 ### Requirements:
 
 - CMake 3.25+
-- C++23 compiler (Clang 18+, others will work but you will need to fix my Cmake)
+- C++23 compiler (Clang 18+, others will work but you will need to fix my CMake)
 - Ninja
 
-This is compatible only with linux at the moment (and probably some BSDs). The issues (that I know of) for windows and MacOs are minor and I plan to fix them sometime before version 0.1.0.
+This project also uses ![glaze](https://github.com/stephenberry/glaze.git), ![md4c](https://github.com/mity/md4c.git), ![lexbor](https://github.com/lexborisov/lexbor.git), ![CLI11](https://github.com/CLIUtils/CLI11.git) and ![doctest](https://github.com/doctest/doctest.git). They are downloaded at configure time with `FetchContent`.
+
+Compatible with: only linux at the moment (and probably some BSDs). The issues (that I know of) for windows and MacOs are minor and I plan to fix them sometime before version 0.1.0.
 
 ### Build:
 
