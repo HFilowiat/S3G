@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (C) 2026 Fifrok
 #include "renderer.hpp"
+#include "escape.hpp"
 #include "prose.hpp"
 #include "seo.hpp"
 #include "template.hpp"
@@ -18,6 +19,18 @@
 
 namespace {
 
+/// @brief Copies a YAML value map into a frame, HTML escaping every value
+/// @param source Untrusted (user authored) values
+/// @return A map with all values escaped
+std::map<std::string, std::string>
+escapeValues(const std::map<std::string, std::string> &source) {
+  std::map<std::string, std::string> escaped;
+  for (const auto &[key, value] : source) {
+    escaped[key] = escapeHtml(value);
+  }
+  return escaped;
+}
+
 /// @brief Builds a template frame for an element, including nested items
 ///@param element Element to convert
 ///@param out Frame to fill in
@@ -25,7 +38,7 @@ std::expected<void, std::string>
 buildElementFrame(const Element &element, tpl::Frame &out,
                   const std::filesystem::path &proseDirectory) {
   out.snippet = element.snippet;
-  out.values = element.values;
+  out.values = escapeValues(element.values);
 
   for (const auto &[slotName, slotElements] : element.slots) {
     for (const Element &child : slotElements) {
@@ -43,9 +56,9 @@ buildElementFrame(const Element &element, tpl::Frame &out,
     for (const auto &[listName, entries] : *element.lists) {
       for (const ListEntry &entry : entries) {
         tpl::Frame itemFrame;
-        itemFrame.values = entry.data;
+        itemFrame.values = escapeValues(entry.data);
         if (!entry.name.empty()) {
-          itemFrame.values["name"] = entry.name;
+          itemFrame.values["name"] = escapeHtml(entry.name);
         }
         out.lists[listName].push_back(std::move(itemFrame));
       }
@@ -251,8 +264,8 @@ buildSiteFrames(const SiteConfig &site,
   for (const NavLink &link : site.nav) {
     tpl::Frame linkFrame;
     linkFrame.snippet = "link";
-    linkFrame.values["href"] = link.href;
-    linkFrame.values["text"] = link.text;
+    linkFrame.values["href"] = escapeHtml(link.href);
+    linkFrame.values["text"] = escapeHtml(link.text);
     frames.navbar.slots["navLinks"].push_back(std::move(linkFrame));
   }
 
@@ -263,11 +276,11 @@ buildSiteFrames(const SiteConfig &site,
     // generator-injected values below overwrite same-named fields when they
     // produce their own version, so siteTitle always wins and jsonLd/
     // openGraph win only while their features are enabled.
-    pageFrame.values = page.values;
-    pageFrame.values["siteTitle"] = site.title;
-    pageFrame.values["title"] = page.title;
-    pageFrame.values["date"] = page.date;
-    pageFrame.values["description"] = page.description;
+    pageFrame.values = escapeValues(page.values);
+    pageFrame.values["siteTitle"] = escapeHtml(site.title);
+    pageFrame.values["title"] = escapeHtml(page.title);
+    pageFrame.values["date"] = escapeHtml(page.date);
+    pageFrame.values["description"] = escapeHtml(page.description);
     if (site.jsonLd) {
       pageFrame.values["jsonLd"] = generateJsonLd(page, site);
     }
