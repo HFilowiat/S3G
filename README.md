@@ -46,7 +46,7 @@ So far no builds are provided, you need to compile this project yourself. I plan
 
 This project also uses ![glaze](https://github.com/stephenberry/glaze.git), ![md4c](https://github.com/mity/md4c.git), ![lexbor](https://github.com/lexborisov/lexbor.git), ![CLI11](https://github.com/CLIUtils/CLI11.git) and ![doctest](https://github.com/doctest/doctest.git). They are downloaded at configure time with `FetchContent`.
 
-Compatible with: only linux at the moment (and probably some BSDs). The issues (that I know of) for windows and MacOs are minor and I plan to fix them sometime before version 0.1.0.
+Compatible with: only linux at the moment (and probably some BSDs). MacOs and Windows is untested, but has a decent chance of running as is; I'm gonna start testing them sometime before 0.1.0.
 
 ### Build:
 
@@ -151,8 +151,7 @@ Value lookup walks from the innermost element to the outermost. A child element 
 
 ### Escaping:
 
-Values from YAML are inserted verbatim no HTML escaping (This was intended but since then I thought about it, and I will change this at some point before version 0.1.0). You are responsible for escaping `&`, `<`, `>` in the config. A value that contains `{{` is inserted literally and not parsed as a tag.
-
+Values from YAML are HTML escaped (I'm going to make an unsafe value tag at some point, that has no escaping), a value that contains `{{` is inserted literally and not parsed as a tag.
 
 ## Config
 
@@ -206,7 +205,7 @@ Though the parser I used isn't full YAML 1.2, anchors and aliases still work for
   text: *tagline
 ```
 
-Reserved slot names: `body`, `navbar`, `navLinks`. 
+I have reserved a couple of slot names for the generator: `body`, `navbar`, `navLinks`. I'm currently thinking of user friendly ways to do away with them (and the other magic names I'm using)
 
 
 ## The --doctor mode
