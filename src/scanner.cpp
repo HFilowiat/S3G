@@ -3,11 +3,12 @@
 #include "scanner.hpp"
 #include <expected>
 #include <filesystem>
-#include <string>
 #include <system_error>
 #include <vector>
 
-std::expected<ScanResult, std::string>
+namespace s3g {
+
+std::expected<ScanResult, BuildError>
 findHtmlFiles(const std::filesystem::path &templatesDirectory) {
   ScanResult result;
 
@@ -20,8 +21,12 @@ findHtmlFiles(const std::filesystem::path &templatesDirectory) {
       templatesDirectory, options, ec);
 
   if (ec) {
-    return std::unexpected("can't scan " + templatesDirectory.string() + ": " +
-                           ec.message());
+    return std::unexpected(BuildError{
+        "can't scan " + templatesDirectory.string() + ": " + ec.message(),
+        {},
+        0,
+        0,
+        0});
   }
 
   const std::filesystem::recursive_directory_iterator end;
@@ -46,3 +51,5 @@ findHtmlFiles(const std::filesystem::path &templatesDirectory) {
 
   return result;
 }
+
+} // namespace s3g

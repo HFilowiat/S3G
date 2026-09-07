@@ -18,6 +18,7 @@
 #include <string_view>
 #include <vector>
 
+namespace s3g {
 namespace {
 
 /// @brief ASCII letter test.
@@ -100,7 +101,7 @@ resolveInternalTarget(std::string_view target,
 
 } // namespace
 
-std::set<std::string> buildPagePaths(const SiteConfig &site) {
+std::set<std::string> buildPagePaths(const s3g::SiteConfig &site) {
   std::set<std::string> paths;
   for (const Page &page : site.pages) {
     paths.insert(normalizePagePath(page.path));
@@ -129,7 +130,7 @@ std::filesystem::path pageBaseDirectory(const std::string &pagePath) {
 void reportIfBroken(const std::string &sourcePage, const std::string &rawTarget,
                     const std::filesystem::path &baseDirectory,
                     const std::set<std::string> &pagePaths,
-                    std::vector<LinkCheckResult> &broken) {
+                    std::vector<s3g::LinkCheckResult> &broken) {
   const std::optional<std::string> resolved =
       resolveInternalTarget(rawTarget, baseDirectory);
   if (!resolved || !pagePaths.contains(*resolved)) {
@@ -145,7 +146,7 @@ void collectProseTargets(const prose::Node &node,
   if (node.kind == prose::NodeKind::Link && isInternalLink(node.data)) {
     targets.push_back(node.data);
   }
-  for (const prose::Node &child : node.children) {
+  for (const s3g::prose::Node &child : node.children) {
     collectProseTargets(child, targets);
   }
 }
@@ -182,7 +183,7 @@ void checkElementLinks(const Element &element, const std::string &sourcePage,
     }
   }
   if (element.from) {
-    const std::expected<prose::Node, std::string> parsed =
+    const std::expected<prose::Node, BuildError> parsed =
         prose::parseFile(proseDirectory / *element.from);
     if (!parsed) {
       return;
@@ -477,7 +478,7 @@ AuditReport runAudit(const SiteConfig &site, const SnippetSet &snippets,
 /// @param snippets Snippet set compiled by loadSnippets
 /// @param proseDirectory Directory that contains prose files
 /// @return DoctorReport on success, or the failure reason
-std::expected<DoctorReport, std::string>
+std::expected<DoctorReport, BuildError>
 runDoctor(const SiteConfig &site, const SnippetSet &snippets,
           const std::filesystem::path &proseDirectory) {
   const std::expected<std::vector<RenderedPage>, std::string> pages =
@@ -510,3 +511,5 @@ runDoctor(const SiteConfig &site, const SnippetSet &snippets,
 
   return report;
 }
+
+} // namespace s3g

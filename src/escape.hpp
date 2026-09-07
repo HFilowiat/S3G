@@ -4,6 +4,9 @@
 
 #include <string>
 
+namespace s3g {
+namespace detail {
+
 /// @brief Escapes a string for safe embedding in HTML text content or
 /// attribute values. &, <, > are mandatory everywhere, and
 /// both quote characters are escaped so values cannot break out of single-
@@ -21,3 +24,6 @@ std::string escapeHtml(const std::string &in);
 /// @param input Raw string.
 /// @return The escaped string.
 std::string jsonEscape(const std::string &input);
+
+} // namespace detail
+} // namespace s3g

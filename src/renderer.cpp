@@ -17,6 +17,7 @@
 #include <utility>
 #include <vector>
 
+namespace s3g {
 namespace {
 
 /// @brief Copies a YAML value map into a frame, HTML escaping every value
@@ -26,7 +27,7 @@ std::map<std::string, std::string>
 escapeValues(const std::map<std::string, std::string> &source) {
   std::map<std::string, std::string> escaped;
   for (const auto &[key, value] : source) {
-    escaped[key] = escapeHtml(value);
+    escaped[key] = detail::escapeHtml(value);
   }
   return escaped;
 }
@@ -34,7 +35,7 @@ escapeValues(const std::map<std::string, std::string> &source) {
 /// @brief Builds a template frame for an element, including nested items
 ///@param element Element to convert
 ///@param out Frame to fill in
-std::expected<void, std::string>
+std::expected<void, BuildError>
 buildElementFrame(const Element &element, tpl::Frame &out,
                   const std::filesystem::path &proseDirectory) {
   out.snippet = element.snippet;
@@ -43,7 +44,7 @@ buildElementFrame(const Element &element, tpl::Frame &out,
   for (const auto &[slotName, slotElements] : element.slots) {
     for (const Element &child : slotElements) {
       tpl::Frame childFrame;
-      std::expected<void, std::string> result =
+      std::expected<void, BuildError> result =
           buildElementFrame(child, childFrame, proseDirectory);
       if (!result) {
         return result;
@@ -54,13 +55,14 @@ buildElementFrame(const Element &element, tpl::Frame &out,
 
   if (element.lists) {
     for (const auto &[listName, entries] : *element.lists) {
+      auto &outList = out.lists[listName];
       for (const ListEntry &entry : entries) {
         tpl::Frame itemFrame;
         itemFrame.values = escapeValues(entry.data);
         if (!entry.name.empty()) {
-          itemFrame.values["name"] = escapeHtml(entry.name);
+          itemFrame.values["name"] = detail::escapeHtml(entry.name);
         }
-        out.lists[listName].push_back(std::move(itemFrame));
+        outList.push_back(std::move(itemFrame));
       }
     }
   }
@@ -78,15 +80,19 @@ buildElementFrame(const Element &element, tpl::Frame &out,
         (prosePathStr.size() > proseDirStr.size() &&
          prosePathStr[proseDirStr.size()] !=
              '/')) { // generic_string guarantees / even on Windows
-      return std::unexpected("prose path '" + *element.from +
-                             "' escapes --prose directory");
+      return std::unexpected(BuildError{"prose path '" + *element.from +
+                                            "' escapes --prose directory",
+                                        {},
+                                        0,
+                                        0,
+                                        0});
     }
 
-    const std::expected<prose::Node, std::string> parsed =
+    const std::expected<prose::Node, BuildError> parsed =
         prose::parseFile(prosePath);
     if (!parsed) {
-      return std::unexpected("failed to parse '" + *element.from +
-                             "': " + parsed.error());
+      return std::unexpected(
+          wrapError(parsed, "failed to parse '" + *element.from + "'"));
     }
     out.values["prose"] = prose::renderHtml(*parsed);
   }
@@ -100,16 +106,20 @@ buildElementFrame(const Element &element, tpl::Frame &out,
 ///@param path Destination path
 ///@param content File contents
 ///@return void on success, or the failure reason
-std::expected<void, std::string> writeFile(const std::filesystem::path &path,
-                                           const std::string &content) {
+std::expected<void, BuildError> writeFile(const std::filesystem::path &path,
+                                          const std::string &content) {
   const std::filesystem::path parent = path.parent_path();
 
   if (!parent.empty()) {
     std::error_code ec;
     std::filesystem::create_directories(parent, ec);
     if (ec) {
-      return std::unexpected("can't create directory for " + path.string() +
-                             ": " + ec.message());
+      return std::unexpected(BuildError{"can't create directory for " +
+                                            path.string() + ": " + ec.message(),
+                                        {},
+                                        0,
+                                        0,
+                                        0});
     }
   }
 
@@ -117,18 +127,20 @@ std::expected<void, std::string> writeFile(const std::filesystem::path &path,
   {
     std::ofstream stream(tempPath);
     if (!stream) {
-      return std::unexpected("can't open " + tempPath.string() +
-                             " for writing");
+      return std::unexpected(BuildError{
+          "can't open " + tempPath.string() + " for writing", {}, 0, 0, 0});
     }
 
     stream << content;
     if (!stream) {
-      return std::unexpected("failed writing " + tempPath.string());
+      return std::unexpected(
+          BuildError{"failed writing " + tempPath.string(), {}, 0, 0, 0});
     }
   }
 
   std::error_code ec;
 
+// WARNING: This block is untested
 #ifdef _WIN32
   // std::filesystem::rename on MSVC doesn't overwrite, so a rebuild fails
   // unless the stale page is removed first.
@@ -136,17 +148,26 @@ std::expected<void, std::string> writeFile(const std::filesystem::path &path,
     if (!std::filesystem::remove(path, ec)) {
       std::error_code removeEc;
       std::filesystem::remove(tempPath, removeEc);
-      return std::unexpected("can't replace existing page at " + path.string() +
-                             ": " + ec.message());
+      return std::unexpected(BuildError{"can't replace existing page at " +
+                                            path.string() + ": " + ec.message(),
+                                        {},
+                                        0,
+                                        0,
+                                        0});
     }
   }
 #endif // _WIN32
+
   std::filesystem::rename(tempPath, path, ec);
   if (ec) {
     std::error_code removeEc;
     std::filesystem::remove(tempPath, removeEc);
-    return std::unexpected("can't put rendered page in place at " +
-                           path.string() + ": " + ec.message());
+    return std::unexpected(BuildError{"can't put rendered page in place at " +
+                                          path.string() + ": " + ec.message(),
+                                      {},
+                                      0,
+                                      0,
+                                      0});
   }
 
   return {};
@@ -156,14 +177,14 @@ constexpr size_t kMaxSerializedValueLength = 64;
 
 /// @brief Builds frames for a slot's elements and appends them under
 /// slotName. Clears any previous content of that slot first, so later
-/// callers overwrite same-named slots, matching value precedence rules.
+/// callers overwrite same-named slots.
 /// @param slotName Slot receiving the built frames.
 /// @param elements Elements to convert.
 /// @param proseDirectory Directory prose files are resolved against.
 /// @param errorPrefix Text starting every failure message.
 /// @param out Frame owning the slot.
 /// @return void on success, or the failure reason.
-std::expected<void, std::string>
+std::expected<void, BuildError>
 appendSlotElements(const std::string &slotName,
                    const std::vector<Element> &elements,
                    const std::filesystem::path &proseDirectory,
@@ -172,11 +193,11 @@ appendSlotElements(const std::string &slotName,
   frames.clear();
   for (const Element &child : elements) {
     tpl::Frame childFrame;
-    std::expected<void, std::string> result =
+    std::expected<void, BuildError> result =
         buildElementFrame(child, childFrame, proseDirectory);
     if (!result) {
-      return std::unexpected(errorPrefix + " '" + slotName +
-                             "': " + result.error());
+      return std::unexpected(
+          wrapError(result, errorPrefix + " '" + slotName + "'"));
     }
     frames.push_back(std::move(childFrame));
   }
@@ -230,33 +251,42 @@ void serializeFrame(const tpl::Frame &frame, const std::string &header,
 /// @brief Reads and compiles snippet templates keyed by filename stem.
 /// @param htmlTemplates Full paths to the .html snippet templates.
 /// @return The snippet set, or the failure reason.
-std::expected<SnippetSet, std::string>
+std::expected<SnippetSet, BuildError>
 loadSnippets(const std::vector<std::filesystem::path> &htmlTemplates) {
   SnippetSet set;
   for (const std::filesystem::path &file : htmlTemplates) {
     const std::string name = file.stem().string();
 
     if (set.nodes.contains(name)) {
-      return std::unexpected("duplicate snippet name '" + name + "' in " +
-                             file.string());
+      return std::unexpected(BuildError{"duplicate snippet name '" + name +
+                                            "' in " + file.string(),
+                                        {},
+                                        0,
+                                        0,
+                                        0});
     }
 
     std::ifstream stream(file);
     if (!stream) {
-      return std::unexpected("can't open snippet '" + name + "'");
+      return std::unexpected(
+          BuildError{"can't open snippet '" + name + "'", {}, 0, 0, 0});
     }
 
     std::string contents(std::istreambuf_iterator<char>(stream), {});
-    const std::expected<std::vector<tpl::Node>, tpl::ParseError> parsed =
+    const std::expected<std::vector<tpl::Node>, BuildError> parsed =
         tpl::parseTemplate(contents);
 
     if (!parsed) {
       const auto [line, col] =
           tpl::offsetToLineCol(contents, parsed.error().byteOffset);
 
-      return std::unexpected(name + ":" + std::to_string(line) + ":" +
-                             std::to_string(col) + ": " +
-                             parsed.error().message);
+      return std::unexpected(
+          setPosition(BuildError{name + ": " + parsed.error().formatted(),
+                                 {},
+                                 parsed.error().byteOffset,
+                                 0,
+                                 0},
+                      line, col));
     }
 
     set.sources[name] = std::move(contents);
@@ -269,7 +299,7 @@ loadSnippets(const std::vector<std::filesystem::path> &htmlTemplates) {
 /// @param site Parsed site config.
 /// @param proseDirectory Directory prose files are resolved against.
 /// @return Frames on success, or the failure reason.
-std::expected<SiteFrames, std::string>
+std::expected<SiteFrames, BuildError>
 buildSiteFrames(const SiteConfig &site,
                 const std::filesystem::path &proseDirectory) {
   SiteFrames frames;
@@ -278,8 +308,8 @@ buildSiteFrames(const SiteConfig &site,
   for (const NavLink &link : site.nav) {
     tpl::Frame linkFrame;
     linkFrame.snippet = "link";
-    linkFrame.values["href"] = escapeHtml(link.href);
-    linkFrame.values["text"] = escapeHtml(link.text);
+    linkFrame.values["href"] = detail::escapeHtml(link.href);
+    linkFrame.values["text"] = detail::escapeHtml(link.text);
     frames.navbar.slots["navLinks"].push_back(std::move(linkFrame));
   }
 
@@ -291,28 +321,29 @@ buildSiteFrames(const SiteConfig &site,
     // produce their own version, so siteTitle always wins and jsonLd/
     // openGraph win only while their features are enabled.
     pageFrame.values = escapeValues(page.values);
-    pageFrame.values["siteTitle"] = escapeHtml(site.title);
-    pageFrame.values["title"] = escapeHtml(page.title);
-    pageFrame.values["date"] = escapeHtml(page.date);
-    pageFrame.values["description"] = escapeHtml(page.description);
+    pageFrame.values["siteTitle"] = detail::escapeHtml(site.title);
+    pageFrame.values["title"] = detail::escapeHtml(page.title);
+    pageFrame.values["date"] = detail::escapeHtml(page.date);
+    pageFrame.values["description"] = detail::escapeHtml(page.description);
     if (site.jsonLd) {
-      pageFrame.values["jsonLd"] = generateJsonLd(page, site);
+      pageFrame.values["jsonLd"] = detail::generateJsonLd(page, site);
     }
     if (site.openGraph) {
-      pageFrame.values["openGraph"] = generateOpenGraph(page);
+      pageFrame.values["openGraph"] = detail::generateOpenGraph(page);
     }
     // Shared slots first, page slots overwrite per name: page definitions
     // win over site-wide ones, matching value precedence rules.
     for (const auto &[slotName, slotElements] : site.slots) {
-      std::expected<void, std::string> buildResult =
+      std::expected<void, BuildError> buildResult =
           appendSlotElements(slotName, slotElements, proseDirectory,
                              "failed to build shared slot", pageFrame);
       if (!buildResult) {
         return std::unexpected(buildResult.error());
       }
     }
+
     for (const auto &[slotName, slotElements] : page.slots) {
-      std::expected<void, std::string> buildResult =
+      std::expected<void, BuildError> buildResult =
           appendSlotElements(slotName, slotElements, proseDirectory,
                              "failed to build page slot", pageFrame);
       if (!buildResult) {
@@ -320,7 +351,7 @@ buildSiteFrames(const SiteConfig &site,
       }
     }
 
-    std::expected<void, std::string> bodyResult =
+    std::expected<void, BuildError> bodyResult =
         appendSlotElements("body", page.elements, proseDirectory,
                            "failed to build element frame for", pageFrame);
     if (!bodyResult) {
@@ -351,41 +382,42 @@ std::string serializeSiteFrames(const SiteConfig &site,
   return out;
 }
 
-/// @brief Validates page paths and renders every page in memory.
+/// @brief Validates page paths and renders every page against an existing
+/// frame tree, without touching the file system.
 /// @param site Parsed site config.
 /// @param snippets Snippet set compiled by loadSnippets.
-/// @param proseDirectory Directory prose files are resolved against.
+/// @param frames Frame tree built by buildSiteFrames.
 /// @return Pages in SiteConfig order, or the failure reason.
-std::expected<std::vector<RenderedPage>, std::string>
-renderSite(const SiteConfig &site, const SnippetSet &snippets,
-           const std::filesystem::path &proseDirectory) {
+std::expected<std::vector<RenderedPage>, BuildError>
+renderSiteFromFrames(const SiteConfig &site,
+                     const std::map<std::string, std::vector<tpl::Node>> &nodes,
+                     const SiteFrames &frames) {
   std::set<std::string> seenPaths;
   for (const Page &page : site.pages) {
     if (page.path.empty()) {
-      return std::unexpected("page has an empty path");
+      return std::unexpected(BuildError{"page has an empty path", {}, 0, 0, 0});
     }
     if (seenPaths.contains(page.path)) {
-      return std::unexpected("duplicate page path '" + page.path + "'");
+      return std::unexpected(
+          BuildError{"duplicate page path '" + page.path + "'", {}, 0, 0, 0});
     }
     const std::string ext =
         std::filesystem::path(page.path).extension().string();
     if (ext != ".html" && ext != ".htm") {
-      return std::unexpected("page path '" + page.path +
-                             "' does not have an .html extension");
+      return std::unexpected(BuildError{
+          "page path '" + page.path + "' does not have an .html extension",
+          {},
+          0,
+          0,
+          0});
     }
     seenPaths.insert(page.path);
   }
 
   const std::map<std::string, std::vector<tpl::Node>>::const_iterator
-      pageNodes = snippets.nodes.find("page");
-  if (pageNodes == snippets.nodes.end()) {
-    return std::unexpected("unknown snippet 'page'");
-  }
-
-  const std::expected<SiteFrames, std::string> frames =
-      buildSiteFrames(site, proseDirectory);
-  if (!frames) {
-    return std::unexpected(frames.error());
+      pageNodes = nodes.find("page");
+  if (pageNodes == nodes.end()) {
+    return std::unexpected(BuildError{"unknown snippet 'page'", {}, 0, 0, 0});
   }
 
   std::vector<RenderedPage> pages;
@@ -394,24 +426,44 @@ renderSite(const SiteConfig &site, const SnippetSet &snippets,
     RenderedPage out;
     out.path = site.pages[index].path;
 
-    const std::expected<void, std::string> renderResult = tpl::renderTemplate(
-        pageNodes->second, frames->pages[index], snippets.nodes, out.html);
+    const std::expected<void, BuildError> renderResult = tpl::renderTemplate(
+        pageNodes->second, frames.pages[index], nodes, out.html);
     if (!renderResult) {
-      return std::unexpected("Failed to render page '" + out.path.string() +
-                             "': " + renderResult.error());
+      return std::unexpected(wrapError(
+          renderResult, "Failed to render page '" + out.path.string() + "'"));
     }
     pages.push_back(std::move(out));
   }
   return pages;
 }
 
-/// @brief Renders the whole site and writes it into outputDirectory.
+std::expected<std::vector<RenderedPage>, BuildError>
+renderSite(const SiteConfig &site, const SnippetSet &snippets,
+           const std::filesystem::path & /*proseDirectory*/,
+           const SiteFrames &frames) {
+  return renderSiteFromFrames(site, snippets.nodes, frames);
+}
+
+std::expected<std::vector<RenderedPage>, BuildError>
+renderSite(const SiteConfig &site, const SnippetSet &snippets,
+           const std::filesystem::path &proseDirectory) {
+  const std::expected<SiteFrames, BuildError> frames =
+      buildSiteFrames(site, proseDirectory);
+  if (!frames) {
+    return std::unexpected(frames.error());
+  }
+  return renderSiteFromFrames(site, snippets.nodes, *frames);
+}
+
+/// @brief Renders the whole site and writes it into outputDirectory, using
+/// a pre-built frame tree. Validation and rendering happen first so a failed
+/// build never leaves an output directory behind.
 /// @param site Parsed site config.
 /// @param snippets Snippet set compiled by loadSnippets.
 /// @param outputDirectory Destination directory for rendered pages.
-/// @param proseDirectory Directory prose files are resolved against.
+/// @param frames Frame tree built by buildSiteFrames.
 /// @return void on success, or the failure reason.
-std::expected<void, std::string>
+std::expected<void, BuildError>
 generateSite(const SiteConfig &site, const SnippetSet &snippets,
              const std::filesystem::path &outputDirectory,
              const std::filesystem::path &proseDirectory) {
@@ -431,13 +483,27 @@ generateSite(const SiteConfig &site, const SnippetSet &snippets,
   }
 
   for (const RenderedPage &page : *pages) {
-    const std::expected<void, std::string> writeResult =
+    const std::expected<void, BuildError> writeResult =
         writeFile(outputDirectory / page.path, page.html);
     if (!writeResult) {
-      return std::unexpected("Failed to write " + page.path.string() + ": " +
-                             writeResult.error());
+      return std::unexpected(
+          wrapError(writeResult, "Failed to write " + page.path.string()));
     }
   }
 
   return {};
 }
+
+std::expected<void, BuildError>
+generateSite(const SiteConfig &site, const SnippetSet &snippets,
+             const std::filesystem::path &outputDirectory,
+             const std::filesystem::path &proseDirectory) {
+  const std::expected<SiteFrames, BuildError> frames =
+      buildSiteFrames(site, proseDirectory);
+  if (!frames) {
+    return std::unexpected(frames.error());
+  }
+  return generateSite(site, snippets, outputDirectory, *frames);
+}
+
+} // namespace s3g

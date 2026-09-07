@@ -9,12 +9,14 @@
 #include <iterator>
 #include <string>
 
+namespace s3g {
 namespace prose {
 
-std::expected<Node, std::string> parseFile(const std::filesystem::path &path) {
+std::expected<Node, BuildError> parseFile(const std::filesystem::path &path) {
   std::ifstream stream(path);
   if (!stream) {
-    return std::unexpected(std::string{"can't open "} + path.string());
+    return std::unexpected(
+        BuildError{std::string{"can't open "} + path.string(), {}, 0, 0, 0});
   }
   const std::string contents(std::istreambuf_iterator<char>(stream), {});
 
@@ -25,8 +27,10 @@ std::expected<Node, std::string> parseFile(const std::filesystem::path &path) {
   case Format::PlainText:
     return parsePlainText(contents);
   default:
-    return std::unexpected(std::string{"unknown format for "} + path.string());
+    return std::unexpected(BuildError{
+        std::string{"unknown format for "} + path.string(), {}, 0, 0, 0});
   }
 }
 
 } // namespace prose
+} // namespace s3g

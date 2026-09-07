@@ -22,6 +22,7 @@
 #include <string>
 #include <vector>
 
+namespace s3g {
 namespace {
 
 std::string attributeValue(lxb_dom_element_t *element,
@@ -398,3 +399,5 @@ std::vector<DoctorIssue> checkAccessibility(const std::string &html,
   lxb_html_document_destroy(document);
   return issues;
 }
+
+} // namespace s3g

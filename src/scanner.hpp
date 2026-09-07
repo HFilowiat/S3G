@@ -2,10 +2,12 @@
 // Copyright (C) 2026 Fifrok
 #pragma once
 
+#include "build_error.hpp"
 #include <expected>
 #include <filesystem>
-#include <string>
 #include <vector>
+
+namespace s3g {
 
 /// @brief Maximum directory depth scanned, a safety cap so the iterator
 /// won't wander through /, ~ or other deep trees. Deeper directories are
@@ -22,5 +24,7 @@ struct ScanResult {
 /// @param templatesDirectory Directory to scan
 /// @return Found .html files plus directories skipped at the depth cap, or
 /// the reason for failure
-std::expected<ScanResult, std::string>
+std::expected<ScanResult, BuildError>
 findHtmlFiles(const std::filesystem::path &templatesDirectory);
+
+} // namespace s3g

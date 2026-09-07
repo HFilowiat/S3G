@@ -16,6 +16,7 @@
 #include <system_error>
 #include <utility>
 
+namespace s3g {
 namespace {
 
 /// @brief Returns whether a glaze value is a scalar.
@@ -116,6 +117,8 @@ bool getBool(const glz::generic::object_t &object, const char *key,
 /// @param number Value to convert.
 /// @return The shortest representation, or std::to_string on formatting error.
 std::string numberToString(double number) {
+  // NOTE: Perhaps I should add an user option to not shorten the floating
+  // point, or at least let them choose it's lenght
   std::array<char, 64> buffer{};
   const std::to_chars_result result =
       std::to_chars(buffer.data(), buffer.data() + buffer.size(), number);
@@ -513,18 +516,25 @@ bool convertSiteConfig(const glz::generic &node, SiteConfig &out,
 /// @brief Reads and validates a YAML site config file.
 /// @param path Path to the YAML file to read.
 /// @return The parsed SiteConfig, or a failure reason.
-std::expected<SiteConfig, std::string> parseConfig(std::string_view path) {
+std::expected<SiteConfig, BuildError> parseConfig(std::string_view path) {
   glz::generic node;
   std::string buffer;
   const glz::error_ctx error = glz::read_file_yaml(node, path, buffer);
   if (error) {
-    return std::unexpected(std::string{"failed to parse YAML: "} +
-                           glz::format_error(error, node));
+    return std::unexpected(BuildError{std::string{"failed to parse YAML: "} +
+                                          glz::format_error(error, node),
+                                      {},
+                                      0,
+                                      0,
+                                      0});
   }
   SiteConfig site;
   std::string conversionError;
   if (!convertSiteConfig(node, site, conversionError)) {
-    return std::unexpected("invalid config: " + conversionError);
+    return std::unexpected(
+        BuildError{"invalid config: " + conversionError, {}, 0, 0, 0});
   }
   return site;
 }
+
+} // namespace s3g

@@ -10,6 +10,7 @@
 #include <string_view>
 #include <vector>
 
+namespace s3g {
 namespace prose {
 namespace {
 
@@ -69,7 +70,7 @@ void inlineFromLine(const std::string &line, Node &parent) {
 
 } // namespace
 
-std::expected<Node, std::string> parsePlainText(std::string_view text) {
+std::expected<Node, BuildError> parsePlainText(std::string_view text) {
   std::vector<std::string> lines = splitLines(text);
   Node root;
   root.kind = NodeKind::Document;
@@ -105,3 +106,4 @@ std::expected<Node, std::string> parsePlainText(std::string_view text) {
 }
 
 } // namespace prose
+} // namespace s3g

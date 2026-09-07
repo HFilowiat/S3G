@@ -2,6 +2,9 @@
 // Copyright (C) 2026 Fifrok
 #include "escape.hpp"
 
+namespace s3g {
+namespace detail {
+
 void escapeHtml(const std::string &in, std::string &out) {
   out.reserve(out.size() + in.size());
   for (const char c : in) {
@@ -79,3 +82,6 @@ std::string jsonEscape(const std::string &input) {
   }
   return out;
 }
+
+} // namespace detail
+} // namespace s3g

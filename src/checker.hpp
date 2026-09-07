@@ -2,21 +2,22 @@
 // Copyright (C) 2026 Fifrok
 #pragma once
 
+#include "build_error.hpp"
 #include "renderer.hpp"
 #include "site.hpp"
-#include "template.hpp"
 #include <filesystem>
-#include <map>
 #include <set>
 #include <string>
 #include <vector>
 
+namespace s3g {
+
 /// @brief Collects every page path in normalized comparison form.
 /// @param site Parsed site config.
 /// @return Page paths, deduplicated.
-std::set<std::string> buildPagePaths(const SiteConfig &site);
+std::set<std::string> buildPagePaths(const s3g::SiteConfig &site);
 
-std::vector<MetadataWarning> checkMetadata(const SiteConfig &site);
+std::vector<s3g::MetadataWarning> checkMetadata(const s3g::SiteConfig &site);
 
 /// @brief Checks nav, element-value and prose links against generated pages.
 /// Nav links resolve against the site root; element values and prose links
@@ -28,7 +29,7 @@ std::vector<MetadataWarning> checkMetadata(const SiteConfig &site);
 /// (buildPagePaths).
 /// @return Broken links with raw targets and their source pages.
 std::vector<LinkCheckResult>
-checkInternalLinks(const SiteConfig &site,
+checkInternalLinks(const s3g::SiteConfig &site,
                    const std::filesystem::path &proseDirectory,
                    const std::set<std::string> &pagePaths);
 
@@ -57,6 +58,8 @@ checkTemplateSoundness(const SiteConfig &site, const SnippetSet &snippets);
 /// @param snippets Snippet set compiled by loadSnippets.
 /// @param proseDirectory Directory that contains prose files.
 /// @return DoctorReport on success, or the failure reason.
-std::expected<DoctorReport, std::string>
-runDoctor(const SiteConfig &site, const SnippetSet &snippets,
+std::expected<s3g::DoctorReport, s3g::BuildError>
+runDoctor(const s3g::SiteConfig &site, const s3g::SnippetSet &snippets,
           const std::filesystem::path &proseDirectory);
+
+} // namespace s3g

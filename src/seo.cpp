@@ -4,6 +4,9 @@
 #include "escape.hpp"
 #include <string>
 
+namespace s3g {
+namespace detail {
+
 std::string generateJsonLd(const Page &page, const SiteConfig &site) {
   std::string json = "<script type=\"application/ld+json\">\n";
   json += "{\n";
@@ -34,3 +37,6 @@ std::string generateOpenGraph(const Page &page) {
   og += "<meta property=\"og:type\" content=\"website\">\n";
   return og;
 }
+
+} // namespace detail
+} // namespace s3g

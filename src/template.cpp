@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+namespace s3g {
 namespace tpl {
 namespace {
 
@@ -25,11 +26,12 @@ std::string_view trim(std::string_view text) {
   return text.substr(first, last - first + 1);
 }
 
-/// @brief Decides whether a value satisfies {{#when}}.
-/// @param value Value to test.
-/// @return false for "", "false" and "0", true otherwise.
-bool isTruthy(std::string_view value) {
-  return !(value.empty() || value == "false" || value == "0");
+/// @brief Builds a BuildError for a template source position.
+/// @param message Failure reason.
+/// @param offset Byte offset of the offending "{{" tag.
+/// @return The error with its offset set and no position yet.
+BuildError tplError(std::string message, size_t offset) {
+  return {std::move(message), {}, offset, 0, 0};
 }
 
 /// @brief Block opening tags: token prefix, resulting node kind, error text
@@ -48,11 +50,11 @@ constexpr struct BlockTag {
 /// @param position Current scan position, advanced past parsed input.
 /// @param expectedEnd Closing tag to stop at ("when"/"each"), empty at top.
 /// @param out Nodes appended here.
-/// @return void on success, or a parse error with byte offset.
-std::expected<void, tpl::ParseError> parseNodes(std::string_view text,
-                                                size_t &position,
-                                                std::string_view expectedEnd,
-                                                std::vector<Node> &out) {
+/// @return void on success, or a BuildError with byte offset.
+std::expected<void, BuildError> parseNodes(std::string_view text,
+                                           size_t &position,
+                                           std::string_view expectedEnd,
+                                           std::vector<Node> &out) {
   while (position < text.size()) {
     const size_t open = text.find("{{", position);
 
@@ -90,7 +92,7 @@ std::expected<void, tpl::ParseError> parseNodes(std::string_view text,
 
     if (token == "#when" || token == "#each") {
       return std::unexpected(
-          ParseError{"{{" + std::string{token} + "}} requires a key", open});
+          tplError("{{" + std::string{token} + "}} requires a key", open));
     }
 
     bool matchedBlock = false;
@@ -102,7 +104,7 @@ std::expected<void, tpl::ParseError> parseNodes(std::string_view text,
       const std::string_view name = trim(token.substr(tag.prefix.size()));
       if (name.empty()) {
         return std::unexpected(
-            ParseError{std::string{tag.missingKeyError}, open});
+            tplError(std::string{tag.missingKeyError}, open));
       }
 
       Node node;
@@ -110,7 +112,7 @@ std::expected<void, tpl::ParseError> parseNodes(std::string_view text,
       node.name = std::string{name};
       node.byteOffset = open;
 
-      std::expected<void, ParseError> childResult =
+      std::expected<void, BuildError> childResult =
           parseNodes(text, position, trim(tag.prefix.substr(1)), node.children);
       if (!childResult) {
         return childResult;
@@ -132,29 +134,29 @@ std::expected<void, tpl::ParseError> parseNodes(std::string_view text,
         return {};
       }
 
-      return std::unexpected(ParseError{
-          "mismatched closing tag '{{" + std::string{token} + "}}'", open});
+      return std::unexpected(tplError(
+          "mismatched closing tag '{{" + std::string{token} + "}}'", open));
     }
 
     if (token.starts_with("/")) {
-      return std::unexpected(ParseError{
-          "unknown closing tag '{{" + std::string{token} + "}}'", open});
+      return std::unexpected(tplError(
+          "unknown closing tag '{{" + std::string{token} + "}}'", open));
     }
 
     if (token.starts_with("#")) {
-      return std::unexpected(ParseError{
-          "unknown block tag '{{" + std::string{token} + "}}'", open});
+      return std::unexpected(
+          tplError("unknown block tag '{{" + std::string{token} + "}}'", open));
     }
 
     if (token == "slot") {
-      return std::unexpected(ParseError{"{{slot}} requires a name", open});
+      return std::unexpected(tplError("{{slot}} requires a name", open));
     }
 
     if (token.starts_with("slot ")) {
       const std::string_view name = trim(token.substr(5));
 
       if (name.empty()) {
-        return std::unexpected(ParseError{"{{slot}} requires a name", open});
+        return std::unexpected(tplError("{{slot}} requires a name", open));
       }
 
       Node node;
@@ -173,8 +175,8 @@ std::expected<void, tpl::ParseError> parseNodes(std::string_view text,
   }
 
   if (!expectedEnd.empty()) {
-    return std::unexpected(ParseError{
-        "unclosed block '{{#" + std::string{expectedEnd} + "}}'", text.size()});
+    return std::unexpected(tplError(
+        "unclosed block '{{#" + std::string{expectedEnd} + "}}'", text.size()));
   }
 
   return {};
@@ -215,12 +217,13 @@ struct Scope {
 /// @param frame Frame whose snippet is looked up.
 /// @param snippets Compiled snippets keyed by name.
 /// @return The compiled nodes, or the reason the snippet is unknown.
-std::expected<const std::vector<Node> *, std::string>
+std::expected<const std::vector<Node> *, BuildError>
 frameNodes(const Frame &frame,
            const std::map<std::string, std::vector<Node>> &snippets) {
   const auto found = snippets.find(frame.snippet);
   if (found == snippets.end()) {
-    return std::unexpected("unknown snippet '" + frame.snippet + "'");
+    return std::unexpected(
+        BuildError{"unknown snippet '" + frame.snippet + "'", {}, 0, 0, 0});
   }
   return &found->second;
 }
@@ -231,7 +234,7 @@ frameNodes(const Frame &frame,
 /// @param snippets Compiled snippets keyed by name.
 /// @param out Rendered output appended here.
 /// @return void on success, or a failure reason.
-std::expected<void, std::string>
+std::expected<void, BuildError>
 renderNodes(const std::vector<Node> &nodes, const Scope &scope,
             const std::map<std::string, std::vector<Node>> &snippets,
             std::string &out) {
@@ -258,7 +261,7 @@ renderNodes(const std::vector<Node> &nodes, const Scope &scope,
         break;
       }
       for (const Frame &child : found->second) {
-        const std::expected<const std::vector<Node> *, std::string> childNodes =
+        const std::expected<const std::vector<Node> *, BuildError> childNodes =
             frameNodes(child, snippets);
         if (!childNodes) {
           return std::unexpected(childNodes.error());
@@ -266,7 +269,7 @@ renderNodes(const std::vector<Node> &nodes, const Scope &scope,
         const std::vector<Node> &childTree = *childNodes.value();
         Scope childScope = scope;
         childScope.stack.push_back(&child);
-        const std::expected<void, std::string> result =
+        const std::expected<void, BuildError> result =
             renderNodes(childTree, childScope, snippets, out);
         if (!result) {
           return result;
@@ -283,7 +286,7 @@ renderNodes(const std::vector<Node> &nodes, const Scope &scope,
         show = list != nullptr && !list->empty();
       }
       if (show) {
-        const std::expected<void, std::string> result =
+        const std::expected<void, BuildError> result =
             renderNodes(node.children, scope, snippets, out);
         if (!result) {
           return result;
@@ -300,7 +303,7 @@ renderNodes(const std::vector<Node> &nodes, const Scope &scope,
       for (const Frame &item : *list) {
         Scope itemScope = scope;
         itemScope.stack.push_back(&item);
-        const std::expected<void, std::string> result =
+        const std::expected<void, BuildError> result =
             renderNodes(node.children, itemScope, snippets, out);
         if (!result) {
           return result;
@@ -331,13 +334,17 @@ std::pair<size_t, size_t> offsetToLineCol(std::string_view text,
   return {line, col};
 }
 
-std::expected<std::vector<Node>, tpl::ParseError>
+bool isTruthy(std::string_view value) {
+  return !(value.empty() || value == "false" || value == "0");
+}
+
+std::expected<std::vector<Node>, BuildError>
 parseTemplate(std::string_view text) {
   std::vector<Node> nodes;
 
   size_t position = 0;
 
-  std::expected<void, ParseError> result =
+  std::expected<void, BuildError> result =
       parseNodes(text, position, std::string_view{}, nodes);
   if (!result) {
     return std::unexpected(result.error());
@@ -346,7 +353,7 @@ parseTemplate(std::string_view text) {
   return nodes;
 }
 
-std::expected<void, std::string>
+std::expected<void, BuildError>
 renderTemplate(const std::vector<Node> &nodes, const Frame &frame,
                const std::map<std::string, std::vector<Node>> &snippets,
                std::string &out) {
@@ -357,3 +364,4 @@ renderTemplate(const std::vector<Node> &nodes, const Frame &frame,
 }
 
 } // namespace tpl
+} // namespace s3g

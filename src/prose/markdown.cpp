@@ -10,6 +10,7 @@
 #include <string_view>
 #include <vector>
 
+namespace s3g {
 namespace prose {
 namespace {
 
@@ -190,7 +191,7 @@ int textCallback(MD_TEXTTYPE type, const MD_CHAR *text, MD_SIZE size,
 
 } // namespace
 
-std::expected<Node, std::string> parseMarkdown(std::string_view text) {
+std::expected<Node, BuildError> parseMarkdown(std::string_view text) {
   ParseState state;
   state.stack.push_back(&state.root);
 
@@ -207,10 +208,11 @@ std::expected<Node, std::string> parseMarkdown(std::string_view text) {
       md_parse(text.data(), static_cast<MD_SIZE>(text.size()), &parser, &state);
 
   if (result != 0) {
-    return std::unexpected(std::string{"markdown parse failed"});
+    return std::unexpected(BuildError{"markdown parse failed", {}, 0, 0, 0});
   }
 
   return std::move(state.root);
 }
 
 } // namespace prose
+} // namespace s3g

@@ -6,13 +6,14 @@
 #include "scanner.hpp"
 #include "static.hpp"
 #include "yaml.hpp"
-#include <cstdlib>
 #include <array>
+#include <cstdlib>
 #include <expected>
 #include <filesystem>
 #include <print>
 #include <string>
 
+namespace s3g {
 namespace {
 
 /// @brief Formats "path:line:column", omitting unknown coordinates.
@@ -36,13 +37,12 @@ std::string formatLocation(const std::string &file, size_t line,
 /// @param warning Finding to format.
 /// @return "snippet:L:C"/"config" plus the finding sentence and any hint.
 std::string formatSoundness(const SoundnessWarning &warning) {
-  const std::string &where = warning.snippet.empty()
-                                 ? std::string{"config"}
-                                 : formatLocation(warning.snippet,
-                                                  warning.line, warning.column);
-  std::string text = where + ": " +
-                     (warning.isSlot ? "slot '" : "value '") + warning.name +
-                     "' is never " +
+  const std::string &where =
+      warning.snippet.empty()
+          ? std::string{"config"}
+          : formatLocation(warning.snippet, warning.line, warning.column);
+  std::string text = where + ": " + (warning.isSlot ? "slot '" : "value '") +
+                     warning.name + "' is never " +
                      (warning.missing ? "provided" : "referenced");
   if (!warning.hint.empty()) {
     text += " (" + warning.hint + ")";
@@ -55,19 +55,21 @@ std::string formatSoundness(const SoundnessWarning &warning) {
 /// @param path Path to verify.
 /// @param quiet Suppress progress output.
 /// @return void on success, or a ready-to-display failure reason.
-std::expected<void, std::string> requirePath(const std::string &role,
-                                             const std::filesystem::path &path,
-                                             bool quiet) {
+std::expected<void, BuildError> requirePath(const std::string &role,
+                                            const std::filesystem::path &path,
+                                            bool quiet) {
   if (!quiet) {
     std::println("checking for {}...", path.string());
   }
-  const std::expected<bool, std::string> found = pathExists(path.string());
+  const std::expected<bool, BuildError> found =
+      detail::pathExists(path.string());
   if (!found) {
-    return std::unexpected("can't access " + role + " '" + path.string() +
-                           "': " + found.error());
+    return std::unexpected(
+        wrapError(found, "can't access " + role + " '" + path.string() + "'"));
   }
   if (!*found) {
-    return std::unexpected(role + " '" + path.string() + "' not found");
+    return std::unexpected(
+        BuildError{role + " '" + path.string() + "' not found", {}, 0, 0, 0});
   }
   if (!quiet) {
     std::println("{} found", path.string());
@@ -76,32 +78,34 @@ std::expected<void, std::string> requirePath(const std::string &role,
 }
 
 } // namespace
+} // namespace s3g
 
 int main(int argc, char *argv[]) {
+  using namespace s3g; /// NOTE: This is just lazy, I've got to add it to
+                       /// everything here at somepoint
   const std::expected<CliOptions, int> parsedArgs = parseArgs(argc, argv);
   if (!parsedArgs) {
     return parsedArgs.error();
   }
-  const CliOptions &options = *parsedArgs;
+  const s3g::CliOptions &options = *parsedArgs;
 
-  if (const std::expected<void, std::string> templatesOk =
-          requirePath("templates directory", options.templates, options.quiet);
+  if (const std::expected<void, s3g::BuildError> templatesOk = s3g::requirePath(
+          "templates directory", options.templates, options.quiet);
       !templatesOk) {
-    std::println(stderr, "{}", templatesOk.error());
+    std::println(stderr, "{}", templatesOk.error().formatted());
     return EXIT_FAILURE;
   }
-  if (const std::expected<void, std::string> inputOk =
-          requirePath("site config", options.input, options.quiet);
+  if (const std::expected<void, s3g::BuildError> inputOk =
+          s3g::requirePath("site config", options.input, options.quiet);
       !inputOk) {
-    std::println(stderr, "{}", inputOk.error());
+    std::println(stderr, "{}", inputOk.error().formatted());
     return EXIT_FAILURE;
   }
 
-  const std::expected<ScanResult, std::string> htmlTemplates =
-      findHtmlFiles(options.templates);
+  const std::expected<ScanResult, s3g::BuildError> htmlTemplates =
+      s3g::findHtmlFiles(options.templates);
   if (!htmlTemplates) {
-    std::println(stderr, "failed to scan {}: {}", options.templates.string(),
-                 htmlTemplates.error());
+    std::println(stderr, "{}", htmlTemplates.error().formatted());
     return EXIT_FAILURE;
   }
 
@@ -124,11 +128,12 @@ int main(int argc, char *argv[]) {
     return EXIT_FAILURE;
   }
 
-  const std::expected<SiteConfig, std::string> site =
+  const std::expected<SiteConfig, s3g::BuildError> site =
       parseConfig(options.input.string());
   if (!site) {
     // failed to parse config
-    std::println(stderr, "{}: {}", options.input.string(), site.error());
+    std::println(stderr, "{}: {}", options.input.string(),
+                 site.error().formatted());
     return EXIT_FAILURE;
   }
   if (!options.quiet) {
@@ -136,20 +141,20 @@ int main(int argc, char *argv[]) {
   }
 
   if (options.dumpTree) {
-    const std::expected<SiteFrames, std::string> frames =
+    const std::expected<SiteFrames, s3g::BuildError> frames =
         buildSiteFrames(*site, options.proseDir);
     if (!frames) {
-      std::println(stderr, "frame building failed: {}", frames.error());
+      std::println(stderr, "{}", frames.error().formatted());
       return EXIT_FAILURE;
     }
     std::print("{}", serializeSiteFrames(*site, *frames));
     return EXIT_SUCCESS;
   }
 
-  const std::expected<SnippetSet, std::string> snippets =
+  const std::expected<SnippetSet, s3g::BuildError> snippets =
       loadSnippets(htmlTemplates->htmlFiles);
   if (!snippets) {
-    std::println(stderr, "failed to load snippets: {}", snippets.error());
+    std::println(stderr, "{}", snippets.error().formatted());
     return EXIT_FAILURE;
   }
   if (!options.quiet) {
@@ -157,10 +162,10 @@ int main(int argc, char *argv[]) {
   }
 
   if (options.doctor) {
-    const std::expected<DoctorReport, std::string> report =
+    const std::expected<DoctorReport, s3g::BuildError> report =
         runDoctor(*site, *snippets, options.proseDir);
     if (!report) {
-      std::println(stderr, "doctor failed: {}", report.error());
+      std::println(stderr, "{}", report.error().formatted());
       return EXIT_FAILURE;
     }
 
@@ -220,14 +225,22 @@ int main(int argc, char *argv[]) {
     return EXIT_SUCCESS;
   }
 
-  const std::expected<void, std::string> generated =
-      generateSite(*site, *snippets, options.output, options.proseDir);
-  if (!generated) {
-    std::println(stderr, "site generation failed: {}", generated.error());
+  const std::expected<s3g::SiteFrames, s3g::BuildError> frames =
+      s3g::buildSiteFrames(*site, options.proseDir);
+  if (!frames) {
+    std::println(stderr, "{}", frames.error().formatted());
     return EXIT_FAILURE;
   }
 
-  const AuditReport audit = runAudit(*site, *snippets, options.proseDir);
+  const std::expected<void, s3g::BuildError> generated =
+      s3g::generateSite(*site, *snippets, options.output, *frames);
+  if (!generated) {
+    std::println(stderr, "{}", generated.error().formatted());
+    return EXIT_FAILURE;
+  }
+
+  const AuditReport audit =
+      s3g::runAudit(*site, *snippets, options.proseDir, &*frames);
 
   if (!audit.brokenLinks.empty()) {
     for (const LinkCheckResult &link : audit.brokenLinks) {
@@ -259,10 +272,10 @@ int main(int argc, char *argv[]) {
     std::println("rendered {} pages", site->pages.size());
   }
 
-  const std::expected<void, std::string> copied =
-      copyStatic(options.staticDir, options.output);
+  const std::expected<void, s3g::BuildError> copied =
+      s3g::copyStatic(options.staticDir, options.output);
   if (!copied) {
-    std::println(stderr, "failed to copy static files: {}", copied.error());
+    std::println(stderr, "{}", copied.error().formatted());
     return EXIT_FAILURE;
   }
 

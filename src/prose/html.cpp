@@ -6,6 +6,7 @@
 #include "escape.hpp"
 #include <string>
 
+namespace s3g {
 namespace prose {
 namespace {
 
@@ -56,7 +57,7 @@ void renderNode(const Node &node, std::string &out) {
       out += " class=\"language-" + node.data + "\"";
     }
     out += ">";
-    escapeHtml(node.text, out);
+    detail::escapeHtml(node.text, out);
     out += "</code></pre>\n";
     break;
 
@@ -116,7 +117,7 @@ void renderNode(const Node &node, std::string &out) {
 
     // inline
   case NodeKind::Text:
-    escapeHtml(node.text, out);
+    detail::escapeHtml(node.text, out);
     break;
 
   case NodeKind::Bold:
@@ -145,13 +146,13 @@ void renderNode(const Node &node, std::string &out) {
 
   case NodeKind::InlineCode:
     out += "<code>";
-    escapeHtml(node.text, out);
+    detail::escapeHtml(node.text, out);
     out += "</code>";
     break;
 
   case NodeKind::Link:
     out += "<a href=\"";
-    escapeHtml(node.data, out);
+    detail::escapeHtml(node.data, out);
     out += "\">";
     for (const Node &child : node.children) {
       renderNode(child, out);
@@ -161,9 +162,9 @@ void renderNode(const Node &node, std::string &out) {
 
   case NodeKind::Image:
     out += "<img src=\"";
-    escapeHtml(node.data, out);
+    detail::escapeHtml(node.data, out);
     out += "\" alt=\"";
-    escapeHtml(node.text, out);
+    detail::escapeHtml(node.text, out);
     out += "\" />";
     break;
 
@@ -195,3 +196,4 @@ Format detectFormat(const std::filesystem::path &path) {
 }
 
 } // namespace prose
+} // namespace s3g

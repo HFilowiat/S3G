@@ -3,13 +3,14 @@
 
 #pragma once
 
+#include "build_error.hpp"
 #include <deque>
 #include <expected>
 #include <filesystem>
 #include <string>
 #include <string_view>
-#include <vector>
 
+namespace s3g {
 namespace prose {
 enum class NodeKind {
   // Block nodes
@@ -53,13 +54,13 @@ enum class Format {
 };
 
 /// @brief Parse a markdown string into prose AST (via md4c)
-std::expected<Node, std::string> parseMarkdown(std::string_view text);
+std::expected<Node, BuildError> parseMarkdown(std::string_view text);
 
 /// @brief Parse plain text into prose AST (hand rolled)
-std::expected<Node, std::string> parsePlainText(std::string_view text);
+std::expected<Node, BuildError> parsePlainText(std::string_view text);
 
 /// @brief Auto detect format from extension, read file, parse
-std::expected<Node, std::string> parseFile(const std::filesystem::path &path);
+std::expected<Node, BuildError> parseFile(const std::filesystem::path &path);
 
 /// @brief Render prose AST into HTML
 std::string renderHtml(const Node &root);
@@ -83,3 +84,4 @@ void visitNodes(const Node &root, NodeKind kind, Fn &&fn) {
 }
 
 } // namespace prose
+} // namespace s3g

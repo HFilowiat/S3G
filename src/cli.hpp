@@ -2,10 +2,12 @@
 // Copyright (C) 2026 Fifrok
 #pragma once
 
+#include "build_error.hpp"
 #include <expected>
 #include <filesystem>
-#include <string>
 #include <string_view>
+
+namespace s3g {
 
 struct CliOptions {
   std::filesystem::path templates{"./templates"};
@@ -20,7 +22,12 @@ struct CliOptions {
 
 std::expected<CliOptions, int> parseArgs(int argc, char *argv[]);
 
+namespace detail {
+
 /// @brief Checks if a path exists.
 /// @param pathToCheck Path to run std::filesystem::exists() on.
 /// @return Whether the path exists, or why it could not be queried.
-std::expected<bool, std::string> pathExists(std::string_view pathToCheck);
+std::expected<bool, s3g::BuildError> pathExists(std::string_view pathToCheck);
+
+} // namespace detail
+} // namespace s3g
