@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (C) 2026 Fifrok
 
+#include "build_error.hpp"
 #include "template.hpp"
 #include <doctest/doctest.h>
 #include <expected>
@@ -9,19 +10,21 @@
 #include <utility>
 #include <vector>
 
+using namespace s3g;
+
 namespace {
 
 ///@brief Compiles a set of named templates into a snippet map
 ///@param texts Snippet name to source text
 ///@return The compiled snippets, or a description of the parse error
-std::expected<std::map<std::string, std::vector<tpl::Node>>, tpl::ParseError>
+std::expected<std::map<std::string, std::vector<s3g::tpl::Node>>, s3g::BuildError>
 compile(std::map<std::string, std::string> texts) {
-  std::map<std::string, std::vector<tpl::Node>> snippets;
+  std::map<std::string, std::vector<s3g::tpl::Node>> snippets;
 
   for (const std::pair<const std::string, std::string> &entry : texts) {
 
-    const std::expected<std::vector<tpl::Node>, tpl::ParseError> parsed =
-        tpl::parseTemplate(entry.second);
+    const std::expected<std::vector<s3g::tpl::Node>, s3g::BuildError> parsed =
+        s3g::tpl::parseTemplate(entry.second);
 
     if (!parsed) {
       return std::unexpected(parsed.error());
@@ -37,17 +40,17 @@ compile(std::map<std::string, std::string> texts) {
 /// @param frame Context frame.
 /// @param snippets Compiled snippets for child frames.
 /// @return The rendered output, or a failure reason.
-std::expected<std::string, std::string>
-renderText(const std::string &text, const tpl::Frame &frame,
-           const std::map<std::string, std::vector<tpl::Node>> &snippets) {
-  const std::expected<std::vector<tpl::Node>, tpl::ParseError> parsed =
-      tpl::parseTemplate(text);
+std::expected<std::string, s3g::BuildError>
+renderText(const std::string &text, const s3g::tpl::Frame &frame,
+           const std::map<std::string, std::vector<s3g::tpl::Node>> &snippets) {
+  const std::expected<std::vector<s3g::tpl::Node>, s3g::BuildError> parsed =
+      s3g::tpl::parseTemplate(text);
   if (!parsed) {
-    return std::unexpected(parsed.error().message);
+    return std::unexpected(parsed.error());
   }
   std::string out;
-  const std::expected<void, std::string> result =
-      tpl::renderTemplate(*parsed, frame, snippets, out);
+  const std::expected<void, s3g::BuildError> result =
+      s3g::tpl::renderTemplate(*parsed, frame, snippets, out);
   if (!result) {
     return std::unexpected(result.error());
   }
@@ -57,8 +60,8 @@ renderText(const std::string &text, const tpl::Frame &frame,
 /// @brief A frame with a snippet name and nothing else.
 /// @param name Snippet name.
 /// @return The frame.
-tpl::Frame frameWith(std::string name) {
-  tpl::Frame frame;
+s3g::tpl::Frame frameWith(std::string name) {
+  s3g::tpl::Frame frame;
   frame.snippet = std::move(name);
   return frame;
 }
@@ -66,89 +69,89 @@ tpl::Frame frameWith(std::string name) {
 } // namespace
 
 TEST_CASE("parseTemplate compiles text and value nodes") {
-  const std::expected<std::vector<tpl::Node>, tpl::ParseError> parsed =
-      tpl::parseTemplate("a{{b}}c");
+  const std::expected<std::vector<s3g::tpl::Node>, s3g::BuildError> parsed =
+      s3g::tpl::parseTemplate("a{{b}}c");
 
   REQUIRE(parsed.has_value());
   REQUIRE(parsed->size() == 3);
 
-  CHECK(parsed->at(0).kind == tpl::Node::Kind::Text);
+  CHECK(parsed->at(0).kind == s3g::tpl::Node::Kind::Text);
   CHECK(parsed->at(0).text == "a");
 
-  CHECK(parsed->at(1).kind == tpl::Node::Kind::Value);
+  CHECK(parsed->at(1).kind == s3g::tpl::Node::Kind::Value);
   CHECK(parsed->at(1).name == "b");
 
-  CHECK(parsed->at(2).kind == tpl::Node::Kind::Text);
+  CHECK(parsed->at(2).kind == s3g::tpl::Node::Kind::Text);
   CHECK(parsed->at(2).text == "c");
 }
 
 TEST_CASE("parseTemplate trims whitespace inside braces") {
-  const std::expected<std::vector<tpl::Node>, tpl::ParseError> parsed =
-      tpl::parseTemplate("{{ title }}");
+  const std::expected<std::vector<s3g::tpl::Node>, s3g::BuildError> parsed =
+      s3g::tpl::parseTemplate("{{ title }}");
 
   REQUIRE(parsed.has_value());
   REQUIRE(parsed->size() == 1);
 
-  CHECK(parsed->at(0).kind == tpl::Node::Kind::Value);
+  CHECK(parsed->at(0).kind == s3g::tpl::Node::Kind::Value);
   CHECK(parsed->at(0).name == "title");
 }
 
 TEST_CASE("parseTemplate compiles slot nodes") {
-  const std::expected<std::vector<tpl::Node>, tpl::ParseError> parsed =
-      tpl::parseTemplate("{{slot alpha}}{{slot beta}}");
+  const std::expected<std::vector<s3g::tpl::Node>, s3g::BuildError> parsed =
+      s3g::tpl::parseTemplate("{{slot alpha}}{{slot beta}}");
 
   REQUIRE(parsed.has_value());
   REQUIRE(parsed->size() == 2);
 
-  CHECK(parsed->at(0).kind == tpl::Node::Kind::Slot);
+  CHECK(parsed->at(0).kind == s3g::tpl::Node::Kind::Slot);
   CHECK(parsed->at(0).name == "alpha");
 
-  CHECK(parsed->at(1).kind == tpl::Node::Kind::Slot);
+  CHECK(parsed->at(1).kind == s3g::tpl::Node::Kind::Slot);
   CHECK(parsed->at(1).name == "beta");
 }
 
 TEST_CASE("parseTemplate trims whitespace in slot tags") {
-  const std::expected<std::vector<tpl::Node>, tpl::ParseError> parsed =
-      tpl::parseTemplate("{{ slot alpha }}");
+  const std::expected<std::vector<s3g::tpl::Node>, s3g::BuildError> parsed =
+      s3g::tpl::parseTemplate("{{ slot alpha }}");
 
   REQUIRE(parsed.has_value());
   REQUIRE(parsed->size() == 1);
 
-  CHECK(parsed->at(0).kind == tpl::Node::Kind::Slot);
+  CHECK(parsed->at(0).kind == s3g::tpl::Node::Kind::Slot);
   CHECK(parsed->at(0).name == "alpha");
 }
 
 TEST_CASE("a token starting with slot is a value unless followed by space") {
-  const std::expected<std::vector<tpl::Node>, tpl::ParseError> parsed =
-      tpl::parseTemplate("{{slotfoo}}");
+  const std::expected<std::vector<s3g::tpl::Node>, s3g::BuildError> parsed =
+      s3g::tpl::parseTemplate("{{slotfoo}}");
 
   REQUIRE(parsed.has_value());
   REQUIRE(parsed->size() == 1);
 
-  CHECK(parsed->at(0).kind == tpl::Node::Kind::Value);
+  CHECK(parsed->at(0).kind == s3g::tpl::Node::Kind::Value);
   CHECK(parsed->at(0).name == "slotfoo");
 }
 
 TEST_CASE("parseTemplate rejects malformed slot tags") {
-  CHECK_FALSE(tpl::parseTemplate("{{slot}}"));
-  CHECK_FALSE(tpl::parseTemplate("{{slot  }}"));
+  CHECK_FALSE(s3g::tpl::parseTemplate("{{slot}}"));
+  CHECK_FALSE(s3g::tpl::parseTemplate("{{slot  }}"));
 }
 
 TEST_CASE("parseTemplate rejects unmatched block tags") {
-  CHECK_FALSE(tpl::parseTemplate("{{#when key}}"));
-  CHECK_FALSE(tpl::parseTemplate("{{/when}}"));
-  CHECK_FALSE(tpl::parseTemplate("{{#when x}}{{#each y}}{{/when}}{{/each}}"));
-  CHECK_FALSE(tpl::parseTemplate("{{#whenx}}"));
-  CHECK_FALSE(tpl::parseTemplate("{{#when}}"));
-  CHECK_FALSE(tpl::parseTemplate("{{/bogus}}"));
-  CHECK_FALSE(tpl::parseTemplate("{{#each key}}"));
+  CHECK_FALSE(s3g::tpl::parseTemplate("{{#when key}}"));
+  CHECK_FALSE(s3g::tpl::parseTemplate("{{/when}}"));
+  CHECK_FALSE(s3g::tpl::parseTemplate("{{#when x}}{{#each y}}{{/when}}{{/each}}"));
+  CHECK_FALSE(s3g::tpl::parseTemplate("{{#whenx}}"));
+  CHECK_FALSE(s3g::tpl::parseTemplate("{{#when}}"));
+  CHECK_FALSE(s3g::tpl::parseTemplate("{{/bogus}}"));
+  CHECK_FALSE(s3g::tpl::parseTemplate("{{#each key}}"));
 }
 
 TEST_CASE("values render from the frame") {
-  tpl::Frame frame = frameWith("main");
+  s3g::tpl::Frame frame = frameWith("main");
   frame.values["name"] = "Hello";
 
-  const std::expected<std::string, std::string> out =
+  const std::expected<std::string, s3g::BuildError> out =
       renderText("Hi {{name}}", frame, {});
 
   REQUIRE(out.has_value());
@@ -157,10 +160,10 @@ TEST_CASE("values render from the frame") {
 }
 
 TEST_CASE("missing values render empty") {
-  tpl::Frame frame = frameWith("main");
+  s3g::tpl::Frame frame = frameWith("main");
   frame.values["name"] = "Hello";
 
-  const std::expected<std::string, std::string> out =
+  const std::expected<std::string, s3g::BuildError> out =
       renderText("{{name}} {{missing}}", frame, {});
 
   REQUIRE(out.has_value());
@@ -169,10 +172,10 @@ TEST_CASE("missing values render empty") {
 }
 
 TEST_CASE("values are inserted literally even when they contain {{") {
-  tpl::Frame frame = frameWith("main");
+  s3g::tpl::Frame frame = frameWith("main");
   frame.values["v"] = "a{{b}}c";
 
-  const std::expected<std::string, std::string> out =
+  const std::expected<std::string, s3g::BuildError> out =
       renderText("{{v}}", frame, {});
 
   REQUIRE(out.has_value());
@@ -181,10 +184,10 @@ TEST_CASE("values are inserted literally even when they contain {{") {
 }
 
 TEST_CASE("when renders only for non-empty values") {
-  tpl::Frame frame = frameWith("main");
+  s3g::tpl::Frame frame = frameWith("main");
   frame.values["flag"] = "yes";
 
-  const std::expected<std::string, std::string> first =
+  const std::expected<std::string, s3g::BuildError> first =
       renderText("{{#when flag}}on{{/when}}", frame, {});
 
   REQUIRE(first.has_value());
@@ -193,7 +196,7 @@ TEST_CASE("when renders only for non-empty values") {
 
   frame.values["flag"] = "";
 
-  const std::expected<std::string, std::string> second =
+  const std::expected<std::string, s3g::BuildError> second =
       renderText("{{#when flag}}on{{/when}}", frame, {});
 
   REQUIRE(second.has_value());
@@ -201,7 +204,7 @@ TEST_CASE("when renders only for non-empty values") {
   CHECK(second->empty());
 
   frame.values.clear();
-  const std::expected<std::string, std::string> third =
+  const std::expected<std::string, s3g::BuildError> third =
       renderText("{{#when flag}}on{{/when}}", frame, {});
 
   REQUIRE(third.has_value());
@@ -215,10 +218,10 @@ TEST_CASE("when treats false and zero strings as falsy") {
   for (const char *value : falsyValues) {
     CAPTURE(value);
 
-    tpl::Frame frame = frameWith("main");
+    s3g::tpl::Frame frame = frameWith("main");
     frame.values["flag"] = value;
 
-    const std::expected<std::string, std::string> out =
+    const std::expected<std::string, s3g::BuildError> out =
         renderText("{{#when flag}}on{{/when}}", frame, {});
 
     REQUIRE(out.has_value());
@@ -232,10 +235,10 @@ TEST_CASE("when treats false and zero strings as falsy") {
   for (const char *value : truthyValues) {
     CAPTURE(value);
 
-    tpl::Frame frame = frameWith("main");
+    s3g::tpl::Frame frame = frameWith("main");
     frame.values["flag"] = value;
 
-    const std::expected<std::string, std::string> out =
+    const std::expected<std::string, s3g::BuildError> out =
         renderText("{{#when flag}}on{{/when}}", frame, {});
 
     REQUIRE(out.has_value());
@@ -245,16 +248,16 @@ TEST_CASE("when treats false and zero strings as falsy") {
 }
 
 TEST_CASE("each iterates a list value") {
-  tpl::Frame frame = frameWith("main");
-  tpl::Frame first;
+  s3g::tpl::Frame frame = frameWith("main");
+  s3g::tpl::Frame first;
   first.values["name"] = "a";
 
-  tpl::Frame second;
+  s3g::tpl::Frame second;
   second.values["name"] = "b";
   frame.lists["tags"].push_back(std::move(first));
   frame.lists["tags"].push_back(std::move(second));
 
-  const std::expected<std::string, std::string> out =
+  const std::expected<std::string, s3g::BuildError> out =
       renderText("{{#each tags}}<x>{{name}}</x>{{/each}}", frame, {});
 
   REQUIRE(out.has_value());
@@ -263,9 +266,9 @@ TEST_CASE("each iterates a list value") {
 }
 
 TEST_CASE("missing each list renders nothing") {
-  tpl::Frame frame = frameWith("main");
+  s3g::tpl::Frame frame = frameWith("main");
 
-  const std::expected<std::string, std::string> out =
+  const std::expected<std::string, s3g::BuildError> out =
       renderText("{{#each tags}}<x>{{name}}</x>{{/each}}", frame, {});
 
   REQUIRE(out.has_value());
@@ -273,17 +276,17 @@ TEST_CASE("missing each list renders nothing") {
   CHECK(out->empty());
 }
 TEST_CASE("each and when nest") {
-  tpl::Frame frame = frameWith("main");
-  tpl::Frame first;
+  s3g::tpl::Frame frame = frameWith("main");
+  s3g::tpl::Frame first;
   first.values["name"] = "a";
   first.values["on"] = "yes";
 
-  tpl::Frame second;
+  s3g::tpl::Frame second;
   second.values["name"] = "b";
   frame.lists["tags"].push_back(std::move(first));
   frame.lists["tags"].push_back(std::move(second));
 
-  const std::expected<std::string, std::string> out = renderText(
+  const std::expected<std::string, s3g::BuildError> out = renderText(
       "{{#each tags}}{{#when on}}Y{{name}}{{/when}}{{/each}}", frame, {});
 
   REQUIRE(out.has_value());
@@ -291,22 +294,22 @@ TEST_CASE("each and when nest") {
   CHECK(*out == "Ya");
 }
 TEST_CASE("a filled slot renders child frames with their own snippets") {
-  const std::expected<std::map<std::string, std::vector<tpl::Node>>,
-                      tpl::ParseError>
+  const std::expected<std::map<std::string, std::vector<s3g::tpl::Node>>,
+                      s3g::BuildError>
       snippets =
           compile({{"outer", "A{{slot items}}B"}, {"inner", "[{{text}}]"}});
 
   REQUIRE(snippets.has_value());
 
-  tpl::Frame inner;
+  s3g::tpl::Frame inner;
   inner.snippet = "inner";
   inner.values["text"] = "hi";
 
-  tpl::Frame outer;
+  s3g::tpl::Frame outer;
   outer.snippet = "outer";
   outer.slots["items"].push_back(std::move(inner));
 
-  const std::expected<std::string, std::string> out =
+  const std::expected<std::string, s3g::BuildError> out =
       renderText("A{{slot items}}B", outer, *snippets);
 
   REQUIRE(out.has_value());
@@ -315,10 +318,10 @@ TEST_CASE("a filled slot renders child frames with their own snippets") {
 }
 
 TEST_CASE("an unfilled slot renders nothing") {
-  tpl::Frame outer = frameWith("outer");
+  s3g::tpl::Frame outer = frameWith("outer");
   outer.values["label"] = "unused";
 
-  const std::expected<std::string, std::string> out =
+  const std::expected<std::string, s3g::BuildError> out =
       renderText("A{{slot nav}}B", outer, {});
 
   REQUIRE(out.has_value());
@@ -327,10 +330,10 @@ TEST_CASE("an unfilled slot renders nothing") {
 }
 
 TEST_CASE("an empty slot list renders nothing") {
-  tpl::Frame outer = frameWith("outer");
+  s3g::tpl::Frame outer = frameWith("outer");
   outer.slots["nav"];
 
-  const std::expected<std::string, std::string> out =
+  const std::expected<std::string, s3g::BuildError> out =
       renderText("A{{slot nav}}B", outer, {});
 
   REQUIRE(out.has_value());
@@ -339,23 +342,23 @@ TEST_CASE("an empty slot list renders nothing") {
 }
 
 TEST_CASE("value lookup walks up the scope chain") {
-  const std::expected<std::map<std::string, std::vector<tpl::Node>>,
-                      tpl::ParseError>
+  const std::expected<std::map<std::string, std::vector<s3g::tpl::Node>>,
+                      s3g::BuildError>
       snippets = compile({{"outer", "{{site}}|{{slot items}}"},
                           {"inner", "{{site}}|{{name}}"}});
 
   REQUIRE(snippets.has_value());
 
-  tpl::Frame inner;
+  s3g::tpl::Frame inner;
   inner.snippet = "inner";
   inner.values["name"] = "N";
 
-  tpl::Frame outer;
+  s3g::tpl::Frame outer;
   outer.snippet = "outer";
   outer.values["site"] = "S";
   outer.slots["items"].push_back(std::move(inner));
 
-  const std::expected<std::string, std::string> out =
+  const std::expected<std::string, s3g::BuildError> out =
       renderText("{{site}}|{{slot items}}", outer, *snippets);
 
   REQUIRE(out.has_value());
@@ -364,55 +367,70 @@ TEST_CASE("value lookup walks up the scope chain") {
 }
 
 TEST_CASE("renderTemplate fails on unknown child snippet") {
-  const std::expected<std::map<std::string, std::vector<tpl::Node>>,
-                      tpl::ParseError>
+  const std::expected<std::map<std::string, std::vector<s3g::tpl::Node>>,
+                      s3g::BuildError>
       snippets = compile({{"outer", "{{slot items}}"}});
 
   REQUIRE(snippets.has_value());
 
-  tpl::Frame child;
+  s3g::tpl::Frame child;
   child.snippet = "ghost";
 
-  tpl::Frame outer;
+  s3g::tpl::Frame outer;
   outer.snippet = "outer";
   outer.slots["items"].push_back(std::move(child));
 
-  const std::expected<std::string, std::string> result =
+  const std::expected<std::string, s3g::BuildError> result =
       renderText("{{slot items}}", outer, *snippets);
 
   CHECK_FALSE(result.has_value());
-  CHECK(result.error().find("unknown snippet 'ghost'") != std::string::npos);
+  CHECK(result.error().formatted().find("unknown snippet 'ghost'") !=
+        std::string::npos);
 }
 
 TEST_CASE("parseTemplate records byte offsets for tag nodes") {
   const std::string source = "x{{ #when flag }}{{ deep }}{{ /when }}y";
-  const std::expected<std::vector<tpl::Node>, tpl::ParseError> parsed =
-      tpl::parseTemplate(source);
+  const std::expected<std::vector<s3g::tpl::Node>, s3g::BuildError> parsed =
+      s3g::tpl::parseTemplate(source);
 
   REQUIRE(parsed.has_value());
   REQUIRE(parsed->size() == 3);
 
   CHECK(parsed->at(0).byteOffset == 0);
-  CHECK(parsed->at(1).kind == tpl::Node::Kind::When);
+  CHECK(parsed->at(1).kind == s3g::tpl::Node::Kind::When);
   CHECK(parsed->at(1).byteOffset == source.find("{{ #when"));
   REQUIRE(parsed->at(1).children.size() == 1);
-  CHECK(parsed->at(1).children.front().kind == tpl::Node::Kind::Value);
+  CHECK(parsed->at(1).children.front().kind == s3g::tpl::Node::Kind::Value);
   CHECK(parsed->at(1).children.front().byteOffset == source.find("{{ deep"));
 
   const std::string slots = "{{slot alpha}}{{ #each list }}{{name}}{{ /each }}";
-  const std::expected<std::vector<tpl::Node>, tpl::ParseError> parsedSlots =
-      tpl::parseTemplate(slots);
+  const std::expected<std::vector<s3g::tpl::Node>, s3g::BuildError> parsedSlots =
+      s3g::tpl::parseTemplate(slots);
 
   REQUIRE(parsedSlots.has_value());
   REQUIRE(parsedSlots->size() == 2);
 
-  CHECK(parsedSlots->at(0).kind == tpl::Node::Kind::Slot);
+  CHECK(parsedSlots->at(0).kind == s3g::tpl::Node::Kind::Slot);
   CHECK(parsedSlots->at(0).name == "alpha");
   CHECK(parsedSlots->at(0).byteOffset == slots.find("{{slot"));
-  CHECK(parsedSlots->at(1).kind == tpl::Node::Kind::Each);
+  CHECK(parsedSlots->at(1).kind == s3g::tpl::Node::Kind::Each);
   CHECK(parsedSlots->at(1).byteOffset == slots.find("{{ #each"));
   REQUIRE(parsedSlots->at(1).children.size() == 1);
-  CHECK(parsedSlots->at(1).children.front().kind == tpl::Node::Kind::Value);
+  CHECK(parsedSlots->at(1).children.front().kind == s3g::tpl::Node::Kind::Value);
   CHECK(parsedSlots->at(1).children.front().byteOffset ==
         slots.find("{{name}}"));
+}
+
+TEST_CASE("parseTemplate error offset converts to line/col at the boundary") {
+  const std::string source = "line1\n{{#when}}";
+  const std::expected<std::vector<s3g::tpl::Node>, s3g::BuildError> parsed =
+      s3g::tpl::parseTemplate(source);
+
+  CHECK_FALSE(parsed.has_value());
+  CHECK(parsed.error().message.find("requires a key") != std::string::npos);
+
+  const auto [line, col] =
+      s3g::tpl::offsetToLineCol(source, parsed.error().byteOffset);
+  CHECK(line == 2);
+  CHECK(col == 1);
 }

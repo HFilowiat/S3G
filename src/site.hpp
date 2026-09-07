@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 
+namespace s3g {
+
 struct NavLink {
   std::string text;
   std::string href;
@@ -70,14 +72,15 @@ struct DoctorIssue {
 
 /// @brief One template soundness finding.
 struct SoundnessWarning {
-  std::string snippet{}; /// Snippet stem, is empty for config-derived findings.
-  size_t line{0};        /// 0 when unknown.
-  size_t column{0};      /// 0 when unknown.
-  std::string name{};    /// Value or list name involved.
-  bool missing{true};    /// true when referenced but never provided.
-  bool isSlot{false};    /// Finding concerns a {{slot name}} structural slot.
-  std::string hint{};    /// Optional context appended by the place that
-                         /// reportered the error.
+  std::string
+      snippet{};      ///< Snippet stem, is empty for config-derived findings.
+  size_t line{0};     ///< 0 when unknown.
+  size_t column{0};   ///< 0 when unknown.
+  std::string name{}; ///< Value or list name involved.
+  bool missing{true}; ///< true when referenced but never provided.
+  bool isSlot{false}; ///< Finding concerns a {{slot name}} structural slot.
+  std::string hint{}; ///< Optional context appended by the place that
+                      ///< reportered the error.
 };
 
 /// @brief Findings gathered once and shared by the build path and doctor.
@@ -88,12 +91,14 @@ struct AuditReport {
 };
 
 struct DoctorReport {
-  AuditReport audit; /// Config/template findings from runAudit.
+  AuditReport audit; ///< Config/template findings from runAudit.
   std::vector<DoctorIssue> accessibilityIssues;
   int linkErrorCount{0};
   int metadataWarningCount{0};
   int accessibilityErrorCount{
-      0}; /// Only IssueSeverity::Error issues, any of those fail the build
+      0}; ///< Only IssueSeverity::Error issues, any of those fail the build
   int accessibilityWarningCount{
-      0}; /// Warning and info issues, those don't cause the build to fail
+      0}; ///< Warning and info issues, those don't cause the build to fail
 };
+
+} // namespace s3g

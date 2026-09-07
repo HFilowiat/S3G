@@ -5,6 +5,8 @@
 #include <doctest/doctest.h>
 #include <string>
 
+using namespace s3g;
+
 TEST_CASE("html-lang: detects missing lang") {
   std::string html =
       "<html><head><title>T</title></head><body></body></html>";

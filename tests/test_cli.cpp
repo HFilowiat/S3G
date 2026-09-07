@@ -9,6 +9,8 @@
 #include <string>
 #include <vector>
 
+using namespace s3g;
+
 namespace {
 /// @brief Runs parseArgs with a list of arguments
 /// @param arguments Command line arguemnts, without the executable name.
@@ -86,13 +88,13 @@ TEST_CASE("pathExists") {
   TestDir directory;
   writeTextFile(directory.file("present.txt"), "x");
 
-  const std::expected<bool, std::string> present =
-      pathExists(directory.file("present.txt").string());
+  const std::expected<bool, s3g::BuildError> present =
+      detail::pathExists(directory.file("present.txt").string());
   REQUIRE(present.has_value());
   CHECK(*present);
 
-  const std::expected<bool, std::string> missing =
-      pathExists(directory.file("missing.txt").string());
+  const std::expected<bool, s3g::BuildError> missing =
+      detail::pathExists(directory.file("missing.txt").string());
   REQUIRE(missing.has_value());
   CHECK_FALSE(*missing);
 }

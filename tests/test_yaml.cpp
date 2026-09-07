@@ -8,11 +8,13 @@
 #include <string>
 #include <string_view>
 
+using namespace s3g;
+
 namespace {
 ///@brief Parses YAML text written to a throwaway file
 ///@param contents Site config text
 ///@return The parsed SiteConfig, or std::nullopt on fail
-std::expected<SiteConfig, std::string> parse(std::string_view contents) {
+std::expected<SiteConfig, s3g::BuildError> parse(std::string_view contents) {
   TestDir directory;
   writeTextFile(directory.file("config.yaml"), contents);
   return parseConfig(directory.file("config.yaml").string());
@@ -28,7 +30,7 @@ void expectRejected(const std::string &name, std::string_view contents) {
 } // namespace
 
 TEST_CASE("parseConfig parses a full config") {
-  const std::expected<SiteConfig, std::string> site = parse(R"(
+  const std::expected<SiteConfig, s3g::BuildError> site = parse(R"(
 title: My Site
 nav:
   - text: Home
@@ -69,7 +71,7 @@ pages:
 }
 
 TEST_CASE("parseConfig parses slots on elements, pages and the site") {
-  const std::expected<SiteConfig, std::string> site = parse(R"(
+  const std::expected<SiteConfig, s3g::BuildError> site = parse(R"(
 title: Site
 slots:
   footer:
@@ -156,7 +158,7 @@ pages:
 // TODO: Think about a more readable way of making these tests
 
 TEST_CASE("parseConfig casts scalar values to strings") {
-  const std::expected<SiteConfig, std::string> site = parse(R"(
+  const std::expected<SiteConfig, s3g::BuildError> site = parse(R"(
 title: Site
 pages:
   - path: index.html
@@ -178,7 +180,7 @@ pages:
 }
 
 TEST_CASE("parseConfig keeps custom page fields as template values") {
-  const std::expected<SiteConfig, std::string> site = parse(R"(
+  const std::expected<SiteConfig, s3g::BuildError> site = parse(R"(
 title: Site
 pages:
   - path: index.html
@@ -220,7 +222,7 @@ pages:
 }
 
 TEST_CASE("parseConfig allows missing nav") {
-  const std::expected<SiteConfig, std::string> site = parse(R"(
+  const std::expected<SiteConfig, s3g::BuildError> site = parse(R"(
 title: Site
 pages:
   - path: index.html
@@ -397,13 +399,13 @@ TEST_CASE("parseConfig rejects invalid YAML") {
 
 TEST_CASE("parseConfig on missing file") {
   TestDir directory;
-  const std::expected<SiteConfig, std::string> site =
+  const std::expected<SiteConfig, s3g::BuildError> site =
       parseConfig(directory.file("missing.yaml").string());
   CHECK_FALSE(site.has_value());
 }
 
 TEST_CASE("parseConfig accepts nested relative page paths") {
-  const std::expected<SiteConfig, std::string> site = parse(R"(
+  const std::expected<SiteConfig, s3g::BuildError> site = parse(R"(
 title: Site
 pages:
   - path: docs/index.html
@@ -416,7 +418,7 @@ pages:
 }
 
 TEST_CASE("parseConfig parses site url and page metadata") {
-  const std::expected<SiteConfig, std::string> site = parse(R"(
+  const std::expected<SiteConfig, s3g::BuildError> site = parse(R"(
 title: My Site
 url: https://example.com
 pages:
@@ -440,7 +442,7 @@ pages:
 
 TEST_CASE("parseConfig leaves url, date and description empty when omitted") {
 
-  const std::expected<SiteConfig, std::string> site = parse(R"(
+  const std::expected<SiteConfig, s3g::BuildError> site = parse(R"(
 title: My Site
 pages:
   - path: index.html
@@ -505,7 +507,7 @@ pages:
 }
 
 TEST_CASE("parseConfig parses lists") {
-  const std::expected<SiteConfig, std::string> site = parse(R"(
+  const std::expected<SiteConfig, s3g::BuildError> site = parse(R"(
 title: Site
 pages:
   - path: index.html
@@ -544,7 +546,7 @@ pages:
 }
 
 TEST_CASE("parseConfig keeps empty list names") {
-  const std::expected<SiteConfig, std::string> site = parse(R"(
+  const std::expected<SiteConfig, s3g::BuildError> site = parse(R"(
 title: Site
 pages:
   - path: index.html
@@ -586,7 +588,7 @@ pages:
 }
 
 TEST_CASE("parseConfig parses element from field") {
-  const std::expected<SiteConfig, std::string> site = parse(R"(
+  const std::expected<SiteConfig, s3g::BuildError> site = parse(R"(
 title: Site
 pages:
   - path: index.html
@@ -603,7 +605,7 @@ pages:
 }
 
 TEST_CASE("parseConfig parses nested relative from path") {
-  const std::expected<SiteConfig, std::string> site = parse(R"(
+  const std::expected<SiteConfig, s3g::BuildError> site = parse(R"(
 title: Site
 pages:
   - path: index.html
@@ -662,7 +664,7 @@ pages:
 }
 
 TEST_CASE("parseConfig omits from when absent") {
-  const std::expected<SiteConfig, std::string> site = parse(R"(
+  const std::expected<SiteConfig, s3g::BuildError> site = parse(R"(
 title: Site
 pages:
   - path: index.html

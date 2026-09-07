@@ -7,6 +7,8 @@
 #include <filesystem>
 #include <string>
 
+using namespace s3g;
+
 TEST_CASE("copyStatic copies files") {
   TestDir source;
   writeTextFile(source.file("style.css"), "body {}");

@@ -12,6 +12,8 @@
 #include <string>
 #include <vector>
 
+using namespace s3g;
+
 namespace {
 ///@brief Writes simple snippets: page, navbar, link and card
 void writeDefaultSnippets(const TestDir &directory) {
@@ -38,7 +40,7 @@ defaultSnippetPaths(const TestDir &directory) {
 ///@param paths Full paths to the .html snippet templates
 ///@return The compiled snippet set
 SnippetSet requireSnippets(const std::vector<std::filesystem::path> &paths) {
-  const std::expected<SnippetSet, std::string> snippets = loadSnippets(paths);
+  const std::expected<SnippetSet, s3g::BuildError> snippets = loadSnippets(paths);
   REQUIRE(snippets.has_value());
   return *snippets;
 }
@@ -277,7 +279,7 @@ TEST_CASE("loadSnippets fails on duplicate snippet names") {
       templatesDirectory.file("card.html"),
       templatesDirectory.file("sub/card.html")};
 
-  const std::expected<SnippetSet, std::string> snippets =
+  const std::expected<SnippetSet, s3g::BuildError> snippets =
       loadSnippets(templates);
 
   CHECK_FALSE(snippets.has_value());
@@ -316,7 +318,7 @@ TEST_CASE("renderSite renders pages in memory in config order") {
   TestDir outputDirectory;
   TestDir proseDirectory;
 
-  const std::expected<std::vector<RenderedPage>, std::string> pages =
+  const std::expected<std::vector<RenderedPage>, s3g::BuildError> pages =
       renderSite(site, requireSnippets(defaultSnippetPaths(templatesDirectory)),
                  proseDirectory.path());
 
@@ -521,7 +523,7 @@ TEST_CASE("generateJsonLd produces valid WebPage structured data") {
   page.description = "About us";
   page.date = "2026-01-01";
 
-  std::string json = generateJsonLd(page, site);
+  std::string json = detail::generateJsonLd(page, site);
   CHECK(json.find("\"@type\": \"WebPage\"") != std::string::npos);
   CHECK(json.find("\"name\": \"About\"") != std::string::npos);
   CHECK(json.find("\"description\": \"About us\"") != std::string::npos);
@@ -542,7 +544,7 @@ TEST_CASE(
   page.description = "A\\backslash\nand newline";
   page.date = "2026-01-01";
 
-  std::string json = generateJsonLd(page, site);
+  std::string json = detail::generateJsonLd(page, site);
   CHECK(json.find("\"He said \\\"hello\\\"\"") != std::string::npos);
   CHECK(json.find("A\\\\backslash\\nand newline") != std::string::npos);
   CHECK(json.find("\\n") != std::string::npos);
@@ -557,7 +559,7 @@ TEST_CASE("generateJsonLd neutralizes script-context escapes") {
   page.title = "</script><script>alert(1)</script>";
   page.description = "a<b&c>d";
 
-  std::string json = generateJsonLd(page, site);
+  std::string json = detail::generateJsonLd(page, site);
 
   CHECK(json.find("</script><script>") == std::string::npos);
   CHECK(json.find("\\u003c/script\\u003e") != std::string::npos);
@@ -569,7 +571,7 @@ TEST_CASE("generateOpenGraph escapes HTML special characters in attributes") {
   page.title = "Tom & Jerry <2>";
   page.description = "He said \"hi\"";
 
-  std::string og = generateOpenGraph(page);
+  std::string og = detail::generateOpenGraph(page);
   CHECK(og.find("Tom &amp; Jerry &lt;2&gt;") != std::string::npos);
   CHECK(og.find("He said &quot;hi&quot;") != std::string::npos);
 }
@@ -579,7 +581,7 @@ TEST_CASE("generateOpenGraph produces og meta tags") {
   page.title = "About";
   page.description = "About us";
 
-  std::string og = generateOpenGraph(page);
+  std::string og = detail::generateOpenGraph(page);
   CHECK(og.find("og:title") != std::string::npos);
   CHECK(og.find("og:description") != std::string::npos);
   CHECK(og.find("og:type") != std::string::npos);
@@ -831,7 +833,7 @@ TEST_CASE("buildSiteFrames builds navbar and page frames") {
 
   TestDir outputDirectory;
 
-  const std::expected<SiteFrames, std::string> frames =
+  const std::expected<SiteFrames, s3g::BuildError> frames =
       buildSiteFrames(site, ensureProseDir(outputDirectory));
 
   REQUIRE(frames.has_value());
@@ -873,11 +875,11 @@ TEST_CASE("buildSiteFrames propagates prose failures") {
 
   TestDir proseDirectory;
 
-  const std::expected<SiteFrames, std::string> frames =
+  const std::expected<SiteFrames, s3g::BuildError> frames =
       buildSiteFrames(site, proseDirectory.path());
 
   CHECK_FALSE(frames.has_value());
-  CHECK(frames.error().find("failed to build element frame") !=
+  CHECK(frames.error().formatted().find("failed to build element frame") !=
         std::string::npos);
 }
 
@@ -1013,7 +1015,7 @@ TEST_CASE("serializeSiteFrames is deterministic and structured") {
 
   TestDir outputDirectory;
 
-  const std::expected<SiteFrames, std::string> frames =
+  const std::expected<SiteFrames, s3g::BuildError> frames =
       buildSiteFrames(site, ensureProseDir(outputDirectory));
   REQUIRE(frames.has_value());
 
@@ -1181,4 +1183,86 @@ TEST_CASE("generateSite rebuilds over an existing rendered page") {
   const std::string output = readTextFile(outputDirectory.file("index.html"));
   CHECK(output.find("Site - Renamed") != std::string::npos);
   CHECK(output.find("Site - Home") == std::string::npos);
+}
+
+TEST_CASE("framed renderSite matches self-built renderSite") {
+  TestDir templatesDirectory;
+  writeDefaultSnippets(templatesDirectory);
+
+  SiteConfig site = minimalSite();
+  site.nav.push_back(NavLink{"Home", "index.html"});
+
+  const SnippetSet snippets =
+      requireSnippets(defaultSnippetPaths(templatesDirectory));
+
+  TestDir outputDirectory;
+  const std::filesystem::path proseDir = ensureProseDir(outputDirectory);
+
+  const std::expected<SiteFrames, BuildError> frames =
+      buildSiteFrames(site, proseDir);
+  REQUIRE(frames.has_value());
+
+  const auto framed = renderSite(site, snippets, proseDir, *frames);
+  const auto selfBuilt = renderSite(site, snippets, proseDir);
+  REQUIRE(framed.has_value());
+  REQUIRE(selfBuilt.has_value());
+
+  REQUIRE(framed->size() == selfBuilt->size());
+  for (size_t index = 0; index < framed->size(); ++index) {
+    CHECK(framed->at(index).path == selfBuilt->at(index).path);
+    CHECK(framed->at(index).html == selfBuilt->at(index).html);
+  }
+}
+
+TEST_CASE("framed generateSite matches self-built generateSite") {
+  TestDir templatesDirectory;
+  writeDefaultSnippets(templatesDirectory);
+
+  SiteConfig site = minimalSite();
+  site.nav.push_back(NavLink{"Home", "index.html"});
+
+  const SnippetSet snippets =
+      requireSnippets(defaultSnippetPaths(templatesDirectory));
+
+  TestDir outputDirectory;
+  const std::filesystem::path proseDir = ensureProseDir(outputDirectory);
+
+  const std::expected<SiteFrames, BuildError> frames =
+      buildSiteFrames(site, proseDir);
+  REQUIRE(frames.has_value());
+
+  REQUIRE(generateSite(site, snippets, outputDirectory.file("first"),
+                       proseDir));
+  REQUIRE(generateSite(site, snippets, outputDirectory.file("second"),
+                       *frames));
+
+  const std::string first =
+      readTextFile(outputDirectory.file("first/index.html"));
+  const std::string second =
+      readTextFile(outputDirectory.file("second/index.html"));
+
+  CHECK(first == second);
+}
+
+TEST_CASE("framed generateSite fails like the self-built path") {
+  TestDir templatesDirectory;
+  writeDefaultSnippets(templatesDirectory);
+
+  SiteConfig site = minimalSite();
+  site.pages[0].path = "index";
+
+  const SnippetSet snippets =
+      requireSnippets(defaultSnippetPaths(templatesDirectory));
+
+  TestDir outputDirectory;
+  const std::filesystem::path proseDir = ensureProseDir(outputDirectory);
+
+  const std::expected<SiteFrames, BuildError> frames =
+      buildSiteFrames(site, proseDir);
+  REQUIRE(frames.has_value());
+
+  CHECK_FALSE(generateSite(site, snippets, outputDirectory.file("bad"),
+                           proseDir));
+  CHECK_FALSE(generateSite(site, snippets, outputDirectory.file("bad2"),
+                           *frames));
 }

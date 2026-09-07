@@ -33,24 +33,36 @@ checkInternalLinks(const s3g::SiteConfig &site,
                    const std::filesystem::path &proseDirectory,
                    const std::set<std::string> &pagePaths);
 
+/// @brief Cross-references names snippets read using the name every
+/// rendered frame's scope provides. Missing references are resolved
+/// against the exact scope chain (same rules as the renderer), so findings
+/// carry snippet line:column plus the page where the reference
+/// fails; unused provided values stay a site-wide pass (a value can satisfy
+/// an ancestor scope). Falls back to a scope-insensitive heuristic when the
+/// frame tree cannot be built.
+/// @param site Parsed site config.
+/// @param snippets Snippet set compiled by loadSnippets.
+/// @param proseDirectory Directory `from` paths are resolved against.
+/// @return Missing-reference findings first (with coordinates), then
+///         unused-value findings, both alphabetically.
+std::vector<s3g::SoundnessWarning>
+checkTemplateSoundness(const s3g::SiteConfig &site,
+                       const s3g::SnippetSet &snippets,
+                       const std::filesystem::path &proseDirectory);
+
 /// @brief Gathers every config/template finding in one pass: broken links,
-/// metadata warnings and template soundness. Cannot fail; individual checks
-/// skip unreadable inputs silently.
+/// metadata warnings and template soundness. Cannot fail, individual checks
+/// skip unreadable inputs. When frames is null the soundness pass builds the
+/// frame tree itself (reading prose once).
 /// @param site Parsed site config.
 /// @param snippets Snippet set compiled by loadSnippets.
 /// @param proseDirectory Directory prose files are resolved against.
+/// @param frames Pre-built frame tree to reuse, or nullptr to build it.
 /// @return The combined findings.
-AuditReport runAudit(const SiteConfig &site, const SnippetSet &snippets,
-                     const std::filesystem::path &proseDirectory);
-
-/// @brief Cross-references names snippets read against names the generator
-/// provides anywhere in the site (scope-insensitive heuristic).
-/// @param site Parsed site config.
-/// @param snippets Snippet set compiled by loadSnippets.
-/// @return Missing-reference findings first (with coordinates), then
-///         unused-value findings, both alphabetically.
-std::vector<SoundnessWarning>
-checkTemplateSoundness(const SiteConfig &site, const SnippetSet &snippets);
+s3g::AuditReport runAudit(const s3g::SiteConfig &site,
+                          const s3g::SnippetSet &snippets,
+                          const std::filesystem::path &proseDirectory,
+                          const s3g::SiteFrames *frames = nullptr);
 
 /// @brief Runs a full site audit: renders pages in memory, then checks
 /// links, metadata, soundness and accessibility.

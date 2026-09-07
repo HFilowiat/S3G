@@ -466,11 +466,9 @@ renderSite(const SiteConfig &site, const SnippetSet &snippets,
 std::expected<void, BuildError>
 generateSite(const SiteConfig &site, const SnippetSet &snippets,
              const std::filesystem::path &outputDirectory,
-             const std::filesystem::path &proseDirectory) {
-  // Validation and rendering happen first so a failed build never leaves
-  // an output directory behind.
-  const std::expected<std::vector<RenderedPage>, std::string> pages =
-      renderSite(site, snippets, proseDirectory);
+             const SiteFrames &frames) {
+  const std::expected<std::vector<RenderedPage>, BuildError> pages =
+      renderSiteFromFrames(site, snippets.nodes, frames);
   if (!pages) {
     return std::unexpected(pages.error());
   }
@@ -478,8 +476,13 @@ generateSite(const SiteConfig &site, const SnippetSet &snippets,
   std::error_code ec;
   std::filesystem::create_directories(outputDirectory, ec);
   if (ec) {
-    return std::unexpected("can't create output directory " +
-                           outputDirectory.string() + ": " + ec.message());
+    return std::unexpected(BuildError{"can't create output directory " +
+                                          outputDirectory.string() + ": " +
+                                          ec.message(),
+                                      {},
+                                      0,
+                                      0,
+                                      0});
   }
 
   for (const RenderedPage &page : *pages) {

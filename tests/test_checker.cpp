@@ -14,6 +14,8 @@
 #include <string>
 #include <vector>
 
+using namespace s3g;
+
 /// @brief Stand-in prose directory for suites without from: elements; never
 /// touched because no element carries a `from` field.
 const std::filesystem::path kUnusedProse{"./prose"};
@@ -380,6 +382,7 @@ TEST_CASE("checkInternalLinks checks prose links against embedding page") {
 
 TEST_CASE("checkTemplateSoundness accepts empty lists") {
   TestDir templatesDirectory;
+  TestDir proseDir;
   writeTextFile(templatesDirectory.file("page.html"),
                 "{{siteTitle}}|{{title}}|{{date}}|{{description}}"
                 "{{slot body}}");
@@ -406,11 +409,12 @@ TEST_CASE("checkTemplateSoundness accepts empty lists") {
   const auto snippets = loadSnippets(templates);
   REQUIRE(snippets.has_value());
 
-  CHECK(checkTemplateSoundness(site, *snippets).empty());
+  CHECK(checkTemplateSoundness(site, *snippets, proseDir.path()).empty());
 }
 
 TEST_CASE("checkTemplateSoundness tracks custom page fields") {
   TestDir templatesDirectory;
+  TestDir proseDir;
   writeTextFile(templatesDirectory.file("page.html"),
                 "{{siteTitle}}|{{title}}|{{date}}|{{description}}|{{byline}}"
                 "{{slot body}}");
@@ -439,7 +443,7 @@ TEST_CASE("checkTemplateSoundness tracks custom page fields") {
   REQUIRE(snippets.has_value());
 
   const std::vector<SoundnessWarning> warnings =
-      checkTemplateSoundness(site, *snippets);
+      checkTemplateSoundness(site, *snippets, proseDir.path());
 
   REQUIRE(warnings.size() == 1);
   CHECK_FALSE(warnings[0].missing);
@@ -449,6 +453,7 @@ TEST_CASE("checkTemplateSoundness tracks custom page fields") {
 
 TEST_CASE("checkTemplateSoundness warns on unused slot structure") {
   TestDir templatesDirectory;
+  TestDir proseDir;
   writeTextFile(templatesDirectory.file("page.html"),
                 "{{siteTitle}}|{{title}}|{{date}}|{{description}}"
                 "{{slot body}}");
@@ -480,7 +485,7 @@ TEST_CASE("checkTemplateSoundness warns on unused slot structure") {
   REQUIRE(snippets.has_value());
 
   const std::vector<SoundnessWarning> warnings =
-      checkTemplateSoundness(site, *snippets);
+      checkTemplateSoundness(site, *snippets, proseDir.path());
 
   REQUIRE(warnings.size() == 1);
   CHECK_FALSE(warnings[0].missing);
@@ -490,6 +495,7 @@ TEST_CASE("checkTemplateSoundness warns on unused slot structure") {
 
 TEST_CASE("checkTemplateSoundness accepts filled and unfilled slots") {
   TestDir templatesDirectory;
+  TestDir proseDir;
   writeTextFile(templatesDirectory.file("page.html"),
                 "{{siteTitle}}|{{title}}|{{date}}|{{description}}"
                 "{{slot body}}{{slot banner}}");
@@ -520,7 +526,7 @@ TEST_CASE("checkTemplateSoundness accepts filled and unfilled slots") {
   const auto snippets = loadSnippets(templates);
   REQUIRE(snippets.has_value());
 
-  CHECK(checkTemplateSoundness(site, *snippets).empty());
+  CHECK(checkTemplateSoundness(site, *snippets, proseDir.path()).empty());
 }
 
 TEST_CASE("runAudit aggregates link, metadata and soundness findings") {
@@ -603,7 +609,7 @@ TEST_CASE("runDoctor collects all issues") {
   REQUIRE(snippets.has_value());
 
   TestDir proseDir;
-  const std::expected<DoctorReport, std::string> result =
+  const std::expected<DoctorReport, s3g::BuildError> result =
       runDoctor(site, *snippets, proseDir.path());
   REQUIRE(result);
 
@@ -639,7 +645,7 @@ TEST_CASE("runDoctor counts accessibility severities separately") {
   REQUIRE(snippets.has_value());
 
   TestDir proseDir;
-  const std::expected<DoctorReport, std::string> result =
+  const std::expected<DoctorReport, s3g::BuildError> result =
       runDoctor(site, *snippets, proseDir.path());
   REQUIRE(result);
 
@@ -666,7 +672,7 @@ TEST_CASE("runDoctor reports unreferenced config values via soundness") {
   REQUIRE(snippets.has_value());
 
   TestDir proseDir;
-  const std::expected<DoctorReport, std::string> result =
+  const std::expected<DoctorReport, s3g::BuildError> result =
       runDoctor(site, *snippets, proseDir.path());
   REQUIRE(result);
 
@@ -702,12 +708,12 @@ TEST_CASE("runDoctor fails with the render error on broken sites") {
   REQUIRE(snippets.has_value());
 
   TestDir proseDir;
-  const std::expected<DoctorReport, std::string> result =
+  const std::expected<DoctorReport, s3g::BuildError> result =
       runDoctor(site, *snippets, proseDir.path());
 
   REQUIRE_FALSE(result.has_value());
-  CHECK(result.error().find("render failed") != std::string::npos);
-  CHECK(result.error().find("unknown snippet") != std::string::npos);
+  CHECK(result.error().formatted().find("render failed") != std::string::npos);
+  CHECK(result.error().formatted().find("unknown snippet") != std::string::npos);
 }
 
 TEST_CASE("runDoctor audits without writing any files") {
@@ -739,7 +745,7 @@ TEST_CASE("runDoctor audits without writing any files") {
   const std::filesystem::path proseDir = workDir.file("prose");
   std::filesystem::create_directories(proseDir);
 
-  const std::expected<DoctorReport, std::string> result =
+  const std::expected<DoctorReport, s3g::BuildError> result =
       runDoctor(site, *snippets, proseDir);
   REQUIRE(result);
 
@@ -759,6 +765,7 @@ TEST_CASE("runDoctor audits without writing any files") {
 
 TEST_CASE("checkTemplateSoundness locates missing references") {
   TestDir templatesDirectory;
+  TestDir proseDir;
   writeTextFile(templatesDirectory.file("page.html"),
                 "{{siteTitle}}|{{title}}|{{date}}|{{description}}"
                 "{{slot body}}");
@@ -785,7 +792,7 @@ TEST_CASE("checkTemplateSoundness locates missing references") {
   REQUIRE(snippets.has_value());
 
   const std::vector<SoundnessWarning> warnings =
-      checkTemplateSoundness(site, *snippets);
+      checkTemplateSoundness(site, *snippets, proseDir.path());
 
   REQUIRE(warnings.size() == 2);
 
@@ -802,6 +809,7 @@ TEST_CASE("checkTemplateSoundness locates missing references") {
 
 TEST_CASE("checkTemplateSoundness accepts fully wired lists") {
   TestDir templatesDirectory;
+  TestDir proseDir;
   writeTextFile(templatesDirectory.file("page.html"),
                 "{{siteTitle}}|{{title}}|{{date}}|{{description}}"
                 "{{slot body}}");
@@ -829,11 +837,12 @@ TEST_CASE("checkTemplateSoundness accepts fully wired lists") {
   const auto snippets = loadSnippets(templates);
   REQUIRE(snippets.has_value());
 
-  CHECK(checkTemplateSoundness(site, *snippets).empty());
+  CHECK(checkTemplateSoundness(site, *snippets, proseDir.path()).empty());
 }
 
 TEST_CASE("checkTemplateSoundness flags dead config values") {
   TestDir templatesDirectory;
+  TestDir proseDir;
   writeTextFile(templatesDirectory.file("page.html"),
                 "{{siteTitle}}|{{title}}|{{date}}|{{description}}"
                 "{{slot body}}");
@@ -858,11 +867,341 @@ TEST_CASE("checkTemplateSoundness flags dead config values") {
   REQUIRE(snippets.has_value());
 
   const std::vector<SoundnessWarning> warnings =
-      checkTemplateSoundness(site, *snippets);
+      checkTemplateSoundness(site, *snippets, proseDir.path());
 
   REQUIRE(warnings.size() == 1);
   CHECK(warnings[0].missing == false);
   CHECK(warnings[0].name == "legacy");
   CHECK(warnings[0].snippet.empty());
   CHECK(warnings[0].line == 0);
+}
+
+TEST_CASE("checkTemplateSoundness sibling value does not satisfy sibling frame") {
+  TestDir templatesDirectory;
+  TestDir proseDir;
+  // `via` is provided only on the second card; the first card must not see it
+  // even though the old scope-insensitive pass would have.
+  writeTextFile(templatesDirectory.file("page.html"),
+                "{{siteTitle}}|{{title}}|{{date}}|{{description}}"
+                "{{slot body}}{{slot banner}}");
+  writeTextFile(templatesDirectory.file("card.html"), "<div>{{ via }}</div>");
+
+  SiteConfig site;
+  site.title = "Site";
+
+  Page page;
+  page.path = "index.html";
+  page.title = "Home";
+
+  Element firstCard;
+  firstCard.snippet = "card";
+  page.elements.push_back(firstCard);
+
+  Element secondCard;
+  secondCard.snippet = "card";
+  secondCard.values["via"] = "V";
+  page.slots["banner"].push_back(secondCard);
+  site.pages.push_back(page);
+
+  const std::vector<std::filesystem::path> templates = {
+      templatesDirectory.file("page.html"),
+      templatesDirectory.file("card.html")};
+
+  const auto snippets = loadSnippets(templates);
+  REQUIRE(snippets.has_value());
+
+  const std::vector<SoundnessWarning> warnings =
+      checkTemplateSoundness(site, *snippets, proseDir.path());
+
+  REQUIRE(warnings.size() == 1);
+  CHECK(warnings[0].missing == true);
+  CHECK(warnings[0].name == "via");
+  CHECK(warnings[0].snippet == "card");
+  CHECK(warnings[0].hint == "in 'index.html'");
+  // The first (unfilled) card is the reported scope; secondCard's value is not
+  // visible because it lives on a sibling frame.
+  CHECK(warnings[0].column == 6);
+}
+
+TEST_CASE("checkTemplateSoundness ancestor value satisfies nested frame") {
+  TestDir templatesDirectory;
+  TestDir proseDir;
+  // The shell provides `accent`; the card nested inside its slot must resolve
+  // it against the ancestor frame (exact scope chain), not report it missing.
+  writeTextFile(templatesDirectory.file("page.html"),
+                "{{siteTitle}}|{{title}}|{{date}}|{{description}}"
+                "{{slot body}}");
+  writeTextFile(templatesDirectory.file("shell.html"),
+                "<nav>{{ accent }}{{ slot content }}</nav>");
+  writeTextFile(templatesDirectory.file("card.html"), "<div>{{ accent }}</div>");
+
+  SiteConfig site;
+  site.title = "Site";
+
+  Page page;
+  page.path = "index.html";
+  page.title = "Home";
+
+  Element shell;
+  shell.snippet = "shell";
+  shell.values["accent"] = "blue";
+  Element card;
+  card.snippet = "card";
+  shell.slots["content"].push_back(card);
+  page.elements.push_back(shell);
+  site.pages.push_back(page);
+
+  const std::vector<std::filesystem::path> templates = {
+      templatesDirectory.file("page.html"),
+      templatesDirectory.file("shell.html"),
+      templatesDirectory.file("card.html")};
+
+  const auto snippets = loadSnippets(templates);
+  REQUIRE(snippets.has_value());
+
+  CHECK(checkTemplateSoundness(site, *snippets, proseDir.path()).empty());
+}
+
+TEST_CASE("checkTemplateSoundness checks references inside a truthy when") {
+  TestDir templatesDirectory;
+  TestDir proseDir;
+  // The when-branch renders (description is truthy) so the reference it
+  // contains must be resolved; 'titel' is a typo and must be reported.
+  writeTextFile(templatesDirectory.file("page.html"),
+                "{{siteTitle}}|{{title}}|{{date}}|{{description}}"
+                "{{slot body}}");
+  writeTextFile(templatesDirectory.file("card.html"),
+                "<div>{{#when description}}<p>{{ titel }}</p>{{/when}}</div>");
+
+  SiteConfig site;
+  site.title = "Site";
+
+  Page page;
+  page.path = "index.html";
+  page.title = "Home";
+
+  Element element;
+  element.snippet = "card";
+  element.values["description"] = "Visible";
+  page.elements.push_back(element);
+  site.pages.push_back(page);
+
+  const std::vector<std::filesystem::path> templates = {
+      templatesDirectory.file("page.html"),
+      templatesDirectory.file("card.html")};
+
+  const auto snippets = loadSnippets(templates);
+  REQUIRE(snippets.has_value());
+
+  const std::vector<SoundnessWarning> warnings =
+      checkTemplateSoundness(site, *snippets, proseDir.path());
+
+  REQUIRE(warnings.size() == 1);
+  CHECK(warnings[0].missing);
+  CHECK(warnings[0].name == "titel");
+  CHECK(warnings[0].snippet == "card");
+  CHECK(warnings[0].line == 1);
+  CHECK(warnings[0].column == 30);
+  CHECK(warnings[0].hint == "in 'index.html'");
+}
+
+TEST_CASE("checkTemplateSoundness accepts provided values in truthy when") {
+  TestDir templatesDirectory;
+  TestDir proseDir;
+  writeTextFile(templatesDirectory.file("page.html"),
+                "{{siteTitle}}|{{title}}|{{date}}|{{description}}"
+                "{{slot body}}");
+  writeTextFile(templatesDirectory.file("card.html"),
+                "<div>{{#when description}}<p>{{ description }}</p>"
+                "{{/when}}</div>");
+
+  SiteConfig site;
+  site.title = "Site";
+
+  Page page;
+  page.path = "index.html";
+  page.title = "Home";
+
+  Element element;
+  element.snippet = "card";
+  element.values["description"] = "Visible";
+  page.elements.push_back(element);
+  site.pages.push_back(page);
+
+  const std::vector<std::filesystem::path> templates = {
+      templatesDirectory.file("page.html"),
+      templatesDirectory.file("card.html")};
+
+  const auto snippets = loadSnippets(templates);
+  REQUIRE(snippets.has_value());
+
+  CHECK(checkTemplateSoundness(site, *snippets, proseDir.path()).empty());
+}
+
+TEST_CASE("checkTemplateSoundness ignores references inside a falsy when") {
+  TestDir templatesDirectory;
+  TestDir proseDir;
+  // 'description' is "" so the branch never renders; its contents are an
+  // intentional dead zone and must not produce findings.
+  writeTextFile(templatesDirectory.file("page.html"),
+                "{{siteTitle}}|{{title}}|{{date}}|{{description}}"
+                "{{slot body}}");
+  writeTextFile(templatesDirectory.file("card.html"),
+                "<div>{{#when description}}<p>{{ titel }}</p>{{/when}}</div>");
+
+  SiteConfig site;
+  site.title = "Site";
+
+  Page page;
+  page.path = "index.html";
+  page.title = "Home";
+
+  Element element;
+  element.snippet = "card";
+  element.values["description"] = "";
+  page.elements.push_back(element);
+  site.pages.push_back(page);
+
+  const std::vector<std::filesystem::path> templates = {
+      templatesDirectory.file("page.html"),
+      templatesDirectory.file("card.html")};
+
+  const auto snippets = loadSnippets(templates);
+  REQUIRE(snippets.has_value());
+
+  CHECK(checkTemplateSoundness(site, *snippets, proseDir.path()).empty());
+}
+
+TEST_CASE("checkTemplateSoundness checks when children only for non-empty lists") {
+  TestDir templatesDirectory;
+  TestDir proseDir;
+  // Rendered (list non-empty): children checked, so the typo is caught.
+  writeTextFile(templatesDirectory.file("page.html"),
+                "{{siteTitle}}|{{title}}|{{date}}|{{description}}"
+                "{{slot body}}");
+  writeTextFile(templatesDirectory.file("shell.html"),
+                "{{#when tags}}<p>{{ tag }}</p>{{/when}}");
+
+  SiteConfig site;
+  site.title = "Site";
+
+  Page page;
+  page.path = "index.html";
+  page.title = "Home";
+
+  Element element;
+  element.snippet = "shell";
+  element.lists = std::map<std::string, std::vector<ListEntry>>{
+      {"tags", {ListEntry{"", {{"tag", "cpp"}}}}}};
+  page.elements.push_back(element);
+  site.pages.push_back(page);
+
+  const std::vector<std::filesystem::path> templates = {
+      templatesDirectory.file("page.html"),
+      templatesDirectory.file("shell.html")};
+
+  const auto snippets = loadSnippets(templates);
+  REQUIRE(snippets.has_value());
+
+  const std::vector<SoundnessWarning> warnings =
+      checkTemplateSoundness(site, *snippets, proseDir.path());
+
+  REQUIRE(warnings.size() == 1);
+  CHECK(warnings[0].missing);
+  CHECK(warnings[0].name == "tag");
+  CHECK(warnings[0].snippet == "shell");
+}
+
+TEST_CASE("checkTemplateSoundness skips when children for empty lists") {
+  TestDir templatesDirectory;
+  TestDir proseDir;
+  // The when-list is empty so nothing renders; references stay unchecked.
+  writeTextFile(templatesDirectory.file("page.html"),
+                "{{siteTitle}}|{{title}}|{{date}}|{{description}}"
+                "{{slot body}}");
+  writeTextFile(templatesDirectory.file("shell.html"),
+                "{{#when tags}}<p>{{ tag }}</p>{{/when}}");
+
+  SiteConfig site;
+  site.title = "Site";
+
+  Page page;
+  page.path = "index.html";
+  page.title = "Home";
+
+  Element element;
+  element.snippet = "shell";
+  element.lists = std::map<std::string, std::vector<ListEntry>>{{"tags", {}}};
+  page.elements.push_back(element);
+  site.pages.push_back(page);
+
+  const std::vector<std::filesystem::path> templates = {
+      templatesDirectory.file("page.html"),
+      templatesDirectory.file("shell.html")};
+
+  const auto snippets = loadSnippets(templates);
+  REQUIRE(snippets.has_value());
+
+  CHECK(checkTemplateSoundness(site, *snippets, proseDir.path()).empty());
+}
+
+TEST_CASE("framed runAudit matches self-built soundness") {
+  TestDir templatesDirectory;
+  TestDir proseDir;
+  writeTextFile(templatesDirectory.file("page.html"),
+                "{{siteTitle}}|{{title}}|{{date}}|{{description}}"
+                "{{slot body}}");
+  writeTextFile(templatesDirectory.file("card.html"),
+                "<div>{{ hasItem }}{{ ghostItem }}</div>");
+
+  SiteConfig site;
+  site.title = "Site";
+
+  Page page;
+  page.path = "index.html";
+  page.title = "Home";
+
+  Element element;
+  element.snippet = "card";
+  element.values["hasItem"] = "kept";
+  page.elements.push_back(element);
+  site.pages.push_back(page);
+
+  const std::vector<std::filesystem::path> templates = {
+      templatesDirectory.file("page.html"),
+      templatesDirectory.file("card.html")};
+
+  const auto snippets = loadSnippets(templates);
+  REQUIRE(snippets.has_value());
+
+  const std::expected<SiteFrames, BuildError> frames =
+      buildSiteFrames(site, proseDir.path());
+  REQUIRE(frames.has_value());
+
+  const AuditReport framed =
+      runAudit(site, *snippets, proseDir.path(), &*frames);
+  const AuditReport selfBuilt =
+      runAudit(site, *snippets, proseDir.path());
+
+  REQUIRE(framed.soundnessWarnings.size() == 1);
+  CHECK(framed.soundnessWarnings[0].name == "ghostItem");
+  REQUIRE(framed.soundnessWarnings.size() == selfBuilt.soundnessWarnings.size());
+  for (size_t index = 0; index < framed.soundnessWarnings.size(); ++index) {
+    const SoundnessWarning &a = framed.soundnessWarnings[index];
+    const SoundnessWarning &b = selfBuilt.soundnessWarnings[index];
+    CHECK(a.snippet == b.snippet);
+    CHECK(a.line == b.line);
+    CHECK(a.column == b.column);
+    CHECK(a.name == b.name);
+    CHECK(a.missing == b.missing);
+    CHECK(a.isSlot == b.isSlot);
+    CHECK(a.hint == b.hint);
+  }
+  REQUIRE(framed.brokenLinks.size() == selfBuilt.brokenLinks.size());
+  for (size_t index = 0; index < framed.brokenLinks.size(); ++index) {
+    CHECK(framed.brokenLinks[index].sourcePage ==
+          selfBuilt.brokenLinks[index].sourcePage);
+    CHECK(framed.brokenLinks[index].linkTarget ==
+          selfBuilt.brokenLinks[index].linkTarget);
+  }
 }
