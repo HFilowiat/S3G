@@ -136,16 +136,15 @@ void reportIfBroken(const std::string &sourcePage, const std::string &rawTarget,
 }
 
 /// @brief Collects internal link targets from a prose tree, in document
-/// order. External targets are filtered later by reportIfBroken's caller via
-/// isInternalLink.
+/// order. External targets are filtered by isInternalLink.
 void collectProseTargets(const s3g::prose::Node &node,
                          std::vector<std::string> &targets) {
-  if (node.kind == prose::NodeKind::Link && isInternalLink(node.data)) {
-    targets.push_back(node.data);
-  }
-  for (const s3g::prose::Node &child : node.children) {
-    collectProseTargets(child, targets);
-  }
+  s3g::prose::visitNodes(node, prose::NodeKind::Link,
+                         [&](const prose::Node &link) {
+                           if (isInternalLink(link.data)) {
+                             targets.push_back(link.data);
+                           }
+                         });
 }
 
 /// @brief Checks element values that look like internal links and prose
