@@ -77,36 +77,41 @@ std::expected<void, BuildError> requirePath(const std::string &role,
   return {};
 }
 
-} // namespace
-} // namespace s3g
+/// @brief Prints an error to stderr and returns the failure exit code.
+/// @param error Reason printed on its own line.
+/// @return EXIT_FAILURE.
+int fail(const BuildError &error) {
+  std::println(stderr, "{}", error.formatted());
+  return EXIT_FAILURE;
+}
 
-int main(int argc, char *argv[]) {
-  using namespace s3g; /// NOTE: This is just lazy, I've got to add it to
-                       /// everything here at somepoint
-  const std::expected<CliOptions, int> parsedArgs = parseArgs(argc, argv);
-  if (!parsedArgs) {
-    return parsedArgs.error();
-  }
-  const s3g::CliOptions &options = *parsedArgs;
+/// @brief Everything common to every command mode: the template scan and the
+/// parsed site config.
+struct LoadedInput {
+  ScanResult htmlFiles;
+  SiteConfig site;
+};
 
-  if (const std::expected<void, s3g::BuildError> templatesOk = s3g::requirePath(
-          "templates directory", options.templates, options.quiet);
-      !templatesOk) {
-    std::println(stderr, "{}", templatesOk.error().formatted());
-    return EXIT_FAILURE;
+/// @brief Verifies templates and config paths, scans for templates and parses
+/// the config, printing progress and truncated-scan notices along the way.
+/// @param options Parsed command line options.
+/// @return The loaded inputs, ready for a command mode.
+std::expected<LoadedInput, BuildError> loadInput(const CliOptions &options) {
+  const std::expected<void, BuildError> templatesOk =
+      requirePath("templates directory", options.templates, options.quiet);
+  if (!templatesOk) {
+    return std::unexpected(templatesOk.error());
   }
-  if (const std::expected<void, s3g::BuildError> inputOk =
-          s3g::requirePath("site config", options.input, options.quiet);
-      !inputOk) {
-    std::println(stderr, "{}", inputOk.error().formatted());
-    return EXIT_FAILURE;
+  const std::expected<void, BuildError> inputOk =
+      requirePath("site config", options.input, options.quiet);
+  if (!inputOk) {
+    return std::unexpected(inputOk.error());
   }
 
-  const std::expected<ScanResult, s3g::BuildError> htmlTemplates =
-      s3g::findHtmlFiles(options.templates);
+  const std::expected<ScanResult, BuildError> htmlTemplates =
+      findHtmlFiles(options.templates);
   if (!htmlTemplates) {
-    std::println(stderr, "{}", htmlTemplates.error().formatted());
-    return EXIT_FAILURE;
+    return std::unexpected(htmlTemplates.error());
   }
 
   if (!options.quiet) {
@@ -116,131 +121,157 @@ int main(int argc, char *argv[]) {
                    "warning: template scan stopped at depth {}, skipping {}",
                    kMaxScanDepth, truncated.string());
     }
-  }
-
-  if (!options.quiet) {
     std::println("found {} .html files", htmlTemplates->htmlFiles.size());
   }
 
   if (htmlTemplates->htmlFiles.empty()) {
-    std::println(stderr, "no HTML templates found in {}",
-                 options.templates.string());
-    return EXIT_FAILURE;
+    return std::unexpected(
+        BuildError{"no HTML templates found in " + options.templates.string()});
   }
 
-  const std::expected<SiteConfig, s3g::BuildError> site =
+  const std::expected<SiteConfig, BuildError> site =
       parseConfig(options.input.string());
   if (!site) {
-    // failed to parse config
-    std::println(stderr, "{}: {}", options.input.string(),
-                 site.error().formatted());
-    return EXIT_FAILURE;
+    return std::unexpected(
+        BuildError{options.input.string() + ": " + site.error().formatted()});
   }
   if (!options.quiet) {
     std::println("parsed {} pages", site->pages.size());
   }
 
-  if (options.dumpTree) {
-    const std::expected<SiteFrames, s3g::BuildError> frames =
-        buildSiteFrames(*site, options.proseDir);
-    if (!frames) {
-      std::println(stderr, "{}", frames.error().formatted());
-      return EXIT_FAILURE;
-    }
-    std::print("{}", serializeSiteFrames(*site, *frames));
-    return EXIT_SUCCESS;
-  }
+  return LoadedInput{*htmlTemplates, *site};
+}
 
-  const std::expected<SnippetSet, s3g::BuildError> snippets =
-      loadSnippets(htmlTemplates->htmlFiles);
+/// @brief Compiles the found templates into a snippet set.
+/// @param input Loaded template scan.
+/// @param quiet Suppress progress output.
+/// @return The compiled snippets.
+std::expected<SnippetSet, BuildError> loadSnippetSet(const LoadedInput &input,
+                                                     bool quiet) {
+  const std::expected<SnippetSet, BuildError> snippets =
+      loadSnippets(input.htmlFiles.htmlFiles);
   if (!snippets) {
-    std::println(stderr, "{}", snippets.error().formatted());
-    return EXIT_FAILURE;
+    return std::unexpected(snippets.error());
   }
-  if (!options.quiet) {
+  if (!quiet) {
     std::println("compiled {} snippets", snippets->nodes.size());
   }
+  return snippets;
+}
 
-  if (options.doctor) {
-    const std::expected<DoctorReport, s3g::BuildError> report =
-        runDoctor(*site, *snippets, options.proseDir);
-    if (!report) {
-      std::println(stderr, "{}", report.error().formatted());
-      return EXIT_FAILURE;
-    }
-
-    if (!options.quiet) {
-      std::println("s3g doctor, site status report");
-      std::println("  {} pages rendered", site->pages.size());
-
-      const auto section = [](size_t count, std::string_view label) {
-        if (count > 0) {
-          std::println("");
-          std::println("  {} {}", count, label);
-        }
-      };
-      section(report->audit.metadataWarnings.size(), "warnings");
-      section(report->audit.brokenLinks.size(), "errors");
-      section(static_cast<size_t>(report->accessibilityErrorCount),
-              "accessibility error(s)");
-      section(static_cast<size_t>(report->accessibilityWarningCount),
-              "accessibility warning(s)");
-      section(report->audit.soundnessWarnings.size(),
-              "template soundness finding(s)");
-    }
-
-    for (const MetadataWarning &warn : report->audit.metadataWarnings) {
-      std::println(stderr, "    {}: {}", warn.page, warn.message);
-    }
-
-    for (const auto &l : report->audit.brokenLinks) {
-      std::println(stderr, "    {}: broken link -> {}", l.sourcePage,
-                   l.linkTarget);
-    }
-
-    for (const auto &issue : report->accessibilityIssues) {
-      static constexpr std::array severityNames{"error", "warning"};
-      const std::string location =
-          formatLocation(issue.file, issue.line, issue.column);
-      std::println(stderr, "    {} [{}] {}: {}", location, issue.rule,
-                   severityNames[static_cast<size_t>(issue.severity)],
-                   issue.message);
-    }
-
-    for (const SoundnessWarning &warning : report->audit.soundnessWarnings) {
-      std::println(stderr, "    {}", formatSoundness(warning));
-    }
-
-    std::println("");
-    std::println("{} link error(s), {} metadata warning(s), {} accessibility "
-                 "error(s), {} accessibility warning(s)",
-                 report->linkErrorCount, report->metadataWarningCount,
-                 report->accessibilityErrorCount,
-                 report->accessibilityWarningCount);
-
-    if (report->linkErrorCount > 0 || report->accessibilityErrorCount > 0) {
-      return EXIT_FAILURE;
-    }
-
-    return EXIT_SUCCESS;
-  }
-
-  const std::expected<s3g::SiteFrames, s3g::BuildError> frames =
-      s3g::buildSiteFrames(*site, options.proseDir);
+/// @brief Prints the assembled frame tree without writing output.
+/// @param options Parsed command line options.
+/// @param input Loaded template scan and site config.
+/// @return EXIT_SUCCESS.
+int runDumpTree(const CliOptions &options, const LoadedInput &input) {
+  const std::expected<SiteFrames, BuildError> frames =
+      buildSiteFrames(input.site, options.proseDir);
   if (!frames) {
-    std::println(stderr, "{}", frames.error().formatted());
+    return fail(frames.error());
+  }
+  std::print("{}", serializeSiteFrames(input.site, *frames));
+  return EXIT_SUCCESS;
+}
+
+/// @brief Runs the full site audit and prints its report.
+/// @param options Parsed command line options.
+/// @param input Loaded template scan and site config.
+/// @return EXIT_FAILURE when findings exceed the error budget, else success.
+int runDoctorCmd(const CliOptions &options, const LoadedInput &input) {
+  const std::expected<SnippetSet, BuildError> snippets =
+      loadSnippetSet(input, options.quiet);
+  if (!snippets) {
+    return fail(snippets.error());
+  }
+
+  const std::expected<DoctorReport, BuildError> report =
+      runDoctor(input.site, *snippets, options.proseDir);
+  if (!report) {
+    return fail(report.error());
+  }
+
+  if (!options.quiet) {
+    std::println("s3g doctor, site status report");
+    std::println("  {} pages rendered", input.site.pages.size());
+
+    const auto section = [](size_t count, std::string_view label) {
+      if (count > 0) {
+        std::println("");
+        std::println("  {} {}", count, label);
+      }
+    };
+    section(report->audit.metadataWarnings.size(), "warnings");
+    section(report->audit.brokenLinks.size(), "errors");
+    section(static_cast<size_t>(report->accessibilityErrorCount),
+            "accessibility error(s)");
+    section(static_cast<size_t>(report->accessibilityWarningCount),
+            "accessibility warning(s)");
+    section(report->audit.soundnessWarnings.size(),
+            "template soundness finding(s)");
+  }
+
+  for (const MetadataWarning &warn : report->audit.metadataWarnings) {
+    std::println(stderr, "    {}: {}", warn.page, warn.message);
+  }
+
+  for (const auto &l : report->audit.brokenLinks) {
+    std::println(stderr, "    {}: broken link -> {}", l.sourcePage,
+                 l.linkTarget);
+  }
+
+  for (const auto &issue : report->accessibilityIssues) {
+    static constexpr std::array severityNames{"error", "warning"};
+    const std::string location =
+        formatLocation(issue.file, issue.line, issue.column);
+    std::println(stderr, "    {} [{}] {}: {}", location, issue.rule,
+                 severityNames[static_cast<size_t>(issue.severity)],
+                 issue.message);
+  }
+
+  for (const SoundnessWarning &warning : report->audit.soundnessWarnings) {
+    std::println(stderr, "    {}", formatSoundness(warning));
+  }
+
+  std::println("");
+  std::println("{} link error(s), {} metadata warning(s), {} accessibility "
+               "error(s), {} accessibility warning(s)",
+               report->linkErrorCount, report->metadataWarningCount,
+               report->accessibilityErrorCount,
+               report->accessibilityWarningCount);
+
+  if (report->linkErrorCount > 0 || report->accessibilityErrorCount > 0) {
     return EXIT_FAILURE;
   }
 
-  const std::expected<void, s3g::BuildError> generated =
-      s3g::generateSite(*site, *snippets, options.output, *frames);
+  return EXIT_SUCCESS;
+}
+
+/// @brief Renders the site into the output directory, reports audit findings
+/// and copies static assets over the rendered site.
+/// @param options Parsed command line options.
+/// @param input Loaded template scan and site config.
+/// @return EXIT_SUCCESS.
+int runGenerate(const CliOptions &options, const LoadedInput &input) {
+  const std::expected<SnippetSet, BuildError> snippets =
+      loadSnippetSet(input, options.quiet);
+  if (!snippets) {
+    return fail(snippets.error());
+  }
+
+  const std::expected<SiteFrames, BuildError> frames =
+      buildSiteFrames(input.site, options.proseDir);
+  if (!frames) {
+    return fail(frames.error());
+  }
+
+  const std::expected<void, BuildError> generated =
+      generateSite(input.site, *snippets, options.output, *frames);
   if (!generated) {
-    std::println(stderr, "{}", generated.error().formatted());
-    return EXIT_FAILURE;
+    return fail(generated.error());
   }
 
   const AuditReport audit =
-      s3g::runAudit(*site, *snippets, options.proseDir, *frames);
+      runAudit(input.site, *snippets, options.proseDir, *frames);
 
   if (!audit.brokenLinks.empty()) {
     for (const LinkCheckResult &link : audit.brokenLinks) {
@@ -269,15 +300,42 @@ int main(int argc, char *argv[]) {
   }
 
   if (!options.quiet) {
-    std::println("rendered {} pages", site->pages.size());
+    std::println("rendered {} pages", input.site.pages.size());
   }
 
-  const std::expected<void, s3g::BuildError> copied =
-      s3g::copyStatic(options.staticDir, options.output);
+  const std::expected<void, BuildError> copied =
+      copyStatic(options.staticDir, options.output);
   if (!copied) {
-    std::println(stderr, "{}", copied.error().formatted());
-    return EXIT_FAILURE;
+    return fail(copied.error());
   }
 
   return EXIT_SUCCESS;
+}
+
+} // namespace
+} // namespace s3g
+
+int main(int argc, char *argv[]) {
+
+  const std::expected<s3g::CliOptions, int> parsedArgs =
+      s3g::parseArgs(argc, argv);
+  if (!parsedArgs) {
+    return parsedArgs.error();
+  }
+  const s3g::CliOptions &options = *parsedArgs;
+
+  const std::expected<s3g::LoadedInput, s3g::BuildError> loaded =
+      s3g::loadInput(options);
+  if (!loaded) {
+    return s3g::fail(loaded.error());
+  }
+  const s3g::LoadedInput &input = *loaded;
+
+  if (options.dumpTree) {
+    return s3g::runDumpTree(options, input);
+  }
+  if (options.doctor) {
+    return s3g::runDoctorCmd(options, input);
+  }
+  return s3g::runGenerate(options, input);
 }
