@@ -76,7 +76,6 @@ template <typename Fn>
 void visitNodes(const Node &root, NodeKind kind, Fn &&fn) {
   if (root.kind == kind) {
     fn(root);
-    return;
   }
   for (const Node &child : root.children) {
     visitNodes(child, kind, fn);

@@ -611,3 +611,17 @@ TEST_CASE("documents without matches yield no nodes of a kind") {
                          [&](const s3g::prose::Node &) { ++visited; });
   CHECK(visited == 0);
 }
+
+TEST_CASE("visitNodes finds nested nodes of a kind") {
+  const auto result = s3g::prose::parseMarkdown("- a\n  - b");
+  REQUIRE(result.has_value());
+
+  std::vector<const s3g::prose::Node *> lists;
+  s3g::prose::visitNodes(
+      *result, s3g::prose::NodeKind::List,
+      [&](const s3g::prose::Node &node) { lists.push_back(&node); });
+
+  REQUIRE(lists.size() == 2);
+  CHECK(lists[0]->data == "ul");
+  CHECK(lists[1]->data == "ul");
+}
