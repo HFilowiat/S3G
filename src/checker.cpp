@@ -296,64 +296,71 @@ const std::set<std::string> &plumbingNames() {
   return names;
 }
 
-/// @brief Collects every value/list name referenced by a node tree.
-/// @param nodes Nodes to walk.
-/// @param snippet Owning snippet stem recorded per reference.
-/// @param out First occurrence per name wins.
-void collectReferences(const std::vector<tpl::Node> &nodes,
-                       const std::string &snippet,
-                       std::map<std::string, TemplateReference> &out,
-                       std::map<std::string, TemplateReference> &outSlots) {
-  for (const tpl::Node &node : nodes) {
-    if (node.kind == tpl::Node::Kind::Value ||
-        node.kind == tpl::Node::Kind::When ||
-        node.kind == tpl::Node::Kind::Each) {
-      out.try_emplace(node.name, TemplateReference{snippet, node.byteOffset});
-    }
-    if (node.kind == tpl::Node::Kind::Slot) {
-      outSlots.try_emplace(node.name,
-                           TemplateReference{snippet, node.byteOffset});
-    }
-    if (!node.children.empty()) {
-      collectReferences(node.children, snippet, out, outSlots);
-    }
-  }
-}
+/// @brief Value/list and slot references collected from a node tree.
+struct TemplateReferences {
+  std::map<std::string, TemplateReference> values;
+  std::map<std::string, TemplateReference> slots;
 
-/// @brief Adds every frame-visible name an element subtree provides.
-void collectElementNames(const Element &element,
-                         std::set<std::string> &provided, bool &hasProseSource,
-                         bool &hasNamedEntry,
-                         std::set<std::string> &providedSlots) {
-  for (const auto &[key, value] : element.values) {
-    static_cast<void>(value);
-    provided.insert(key);
-  }
-  for (const auto &[slotName, slotElements] : element.slots) {
-    providedSlots.insert(slotName);
-    for (const Element &child : slotElements) {
-      collectElementNames(child, provided, hasProseSource, hasNamedEntry,
-                          providedSlots);
-    }
-  }
-  if (element.lists) {
-    for (const auto &[listName, entries] : *element.lists) {
-      provided.insert(listName);
-      for (const ListEntry &entry : entries) {
-        for (const auto &[key, value] : entry.data) {
-          static_cast<void>(value);
-          provided.insert(key);
-        }
-        if (!entry.name.empty()) {
-          hasNamedEntry = true;
-        }
+  /// @brief Collects every value/list name referenced by a node tree.
+  /// @param nodes Nodes to walk.
+  /// @param snippet Owning snippet stem recorded per reference.
+  void collect(const std::vector<tpl::Node> &nodes, std::string_view snippet) {
+    for (const tpl::Node &node : nodes) {
+      if (node.kind == tpl::Node::Kind::Value ||
+          node.kind == tpl::Node::Kind::When ||
+          node.kind == tpl::Node::Kind::Each) {
+        values.try_emplace(node.name, TemplateReference{std::string{snippet},
+                                                        node.byteOffset});
+      }
+      if (node.kind == tpl::Node::Kind::Slot) {
+        slots.try_emplace(node.name, TemplateReference{std::string{snippet},
+                                                       node.byteOffset});
+      }
+      if (!node.children.empty()) {
+        collect(node.children, snippet);
       }
     }
   }
-  if (element.from) {
-    hasProseSource = true;
+};
+
+/// @brief Frame-visible names an element subtree provides.
+struct ElementNames {
+  std::set<std::string> provided;
+  std::set<std::string> providedSlots;
+  bool hasProseSource = false;
+  bool hasNamedEntry = false;
+
+  /// @brief Adds every frame-visible name an element subtree provides.
+  void collect(const Element &element) {
+    for (const auto &[key, value] : element.values) {
+      static_cast<void>(value);
+      provided.insert(key);
+    }
+    for (const auto &[slotName, slotElements] : element.slots) {
+      providedSlots.insert(slotName);
+      for (const Element &child : slotElements) {
+        collect(child);
+      }
+    }
+    if (element.lists) {
+      for (const auto &[listName, entries] : *element.lists) {
+        provided.insert(listName);
+        for (const ListEntry &entry : entries) {
+          for (const auto &[key, value] : entry.data) {
+            static_cast<void>(value);
+            provided.insert(key);
+          }
+          if (!entry.name.empty()) {
+            hasNamedEntry = true;
+          }
+        }
+      }
+    }
+    if (element.from) {
+      hasProseSource = true;
+    }
   }
-}
+};
 
 /// @brief Converts a snippet-relative byte offset into line and column.
 /// @param snippets Snippet set holding the raw snippet sources.
@@ -543,34 +550,30 @@ std::vector<SoundnessWarning>
 checkTemplateSoundnessImpl(const SiteConfig &site, const SnippetSet &snippets,
                            const std::filesystem::path &proseDirectory,
                            const SiteFrames *frames) {
-  std::map<std::string, TemplateReference> references;
-  std::map<std::string, TemplateReference> slotReferences;
+  TemplateReferences references;
   for (const auto &[name, nodes] : snippets.nodes) {
-    collectReferences(nodes, name, references, slotReferences);
+    references.collect(nodes, name);
   }
 
-  std::set<std::string> provided;
-  provided.insert({"siteTitle", "title", "date", "description"});
+  ElementNames names;
+  names.provided.insert({"siteTitle", "title", "date", "description"});
   if (site.jsonLd) {
-    provided.insert("jsonLd");
+    names.provided.insert("jsonLd");
   }
   if (site.openGraph) {
-    provided.insert("openGraph");
+    names.provided.insert("openGraph");
   }
-  provided.insert({"href", "text"});
+  names.provided.insert({"href", "text"});
 
-  bool hasProseSource = false;
-  bool hasNamedEntry = false;
-  std::set<std::string> providedSlots{"body"};
+  names.providedSlots.insert("body");
   if (!site.nav.empty()) {
-    providedSlots.insert("navbar");
-    providedSlots.insert("navLinks");
+    names.providedSlots.insert("navbar");
+    names.providedSlots.insert("navLinks");
   }
   for (const auto &[slotName, slotElements] : site.slots) {
-    providedSlots.insert(slotName);
+    names.providedSlots.insert(slotName);
     for (const Element &element : slotElements) {
-      collectElementNames(element, provided, hasProseSource, hasNamedEntry,
-                          providedSlots);
+      names.collect(element);
     }
   }
   for (const Page &page : site.pages) {
@@ -578,25 +581,23 @@ checkTemplateSoundnessImpl(const SiteConfig &site, const SnippetSet &snippets,
     // one still warns, so a typo like 'titel:' will still be a 'finding'.
     for (const auto &[key, value] : page.values) {
       static_cast<void>(value);
-      provided.insert(key);
+      names.provided.insert(key);
     }
     for (const Element &element : page.elements) {
-      collectElementNames(element, provided, hasProseSource, hasNamedEntry,
-                          providedSlots);
+      names.collect(element);
     }
     for (const auto &[slotName, slotElements] : page.slots) {
-      providedSlots.insert(slotName);
+      names.providedSlots.insert(slotName);
       for (const Element &element : slotElements) {
-        collectElementNames(element, provided, hasProseSource, hasNamedEntry,
-                            providedSlots);
+        names.collect(element);
       }
     }
   }
-  if (hasProseSource) {
-    provided.insert("prose");
+  if (names.hasProseSource) {
+    names.provided.insert("prose");
   }
-  if (hasNamedEntry) {
-    provided.insert("name");
+  if (names.hasNamedEntry) {
+    names.provided.insert("name");
   }
 
   std::vector<SoundnessWarning> warnings;
@@ -619,16 +620,16 @@ checkTemplateSoundnessImpl(const SiteConfig &site, const SnippetSet &snippets,
          ++index) {
       tpl::Scope scope;
       scope.stack.push_back(&activeFrames->pages[index]);
-      checkFrame(activeFrames->pages[index], snippets, hasNamedEntry, scope,
-                 site.pages[index].path, warnings);
+      checkFrame(activeFrames->pages[index], snippets, names.hasNamedEntry,
+                 scope, site.pages[index].path, warnings);
     }
   } else {
-    appendSiteWideMissing(references, slotReferences, provided, providedSlots,
-                          snippets, warnings);
+    appendSiteWideMissing(references.values, references.slots, names.provided,
+                          names.providedSlots, snippets, warnings);
   }
 
-  for (const std::string &name : provided) {
-    if (!references.contains(name) && !plumbingNames().contains(name)) {
+  for (const std::string &name : names.provided) {
+    if (!references.values.contains(name) && !plumbingNames().contains(name)) {
       warnings.push_back(SoundnessWarning{
           .name = name,
           .missing = false,
@@ -639,8 +640,8 @@ checkTemplateSoundnessImpl(const SiteConfig &site, const SnippetSet &snippets,
     }
   }
 
-  for (const std::string &name : providedSlots) {
-    if (!slotReferences.contains(name)) {
+  for (const std::string &name : names.providedSlots) {
+    if (!references.slots.contains(name)) {
       warnings.push_back(
           SoundnessWarning{.name = name, .missing = false, .isSlot = true});
     }
