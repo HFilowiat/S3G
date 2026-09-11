@@ -410,20 +410,8 @@ renderSiteFromFrames(const SiteConfig &site,
 
 std::expected<std::vector<RenderedPage>, BuildError>
 renderSite(const SiteConfig &site, const SnippetSet &snippets,
-           const std::filesystem::path & /*proseDirectory*/,
            const SiteFrames &frames) {
   return renderSiteFromFrames(site, snippets.nodes, frames);
-}
-
-std::expected<std::vector<RenderedPage>, BuildError>
-renderSite(const SiteConfig &site, const SnippetSet &snippets,
-           const std::filesystem::path &proseDirectory) {
-  const std::expected<SiteFrames, BuildError> frames =
-      buildSiteFrames(site, proseDirectory);
-  if (!frames) {
-    return std::unexpected(frames.error());
-  }
-  return renderSiteFromFrames(site, snippets.nodes, *frames);
 }
 
 /// @brief Renders the whole site and writes it into outputDirectory, using
@@ -462,18 +450,6 @@ generateSite(const SiteConfig &site, const SnippetSet &snippets,
   }
 
   return {};
-}
-
-std::expected<void, BuildError>
-generateSite(const SiteConfig &site, const SnippetSet &snippets,
-             const std::filesystem::path &outputDirectory,
-             const std::filesystem::path &proseDirectory) {
-  const std::expected<SiteFrames, BuildError> frames =
-      buildSiteFrames(site, proseDirectory);
-  if (!frames) {
-    return std::unexpected(frames.error());
-  }
-  return generateSite(site, snippets, outputDirectory, *frames);
 }
 
 } // namespace s3g

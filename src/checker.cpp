@@ -693,7 +693,7 @@ runDoctor(const SiteConfig &site, const SnippetSet &snippets,
   }
 
   const std::expected<std::vector<RenderedPage>, BuildError> pages =
-      renderSite(site, snippets, proseDirectory, *frames);
+      renderSite(site, snippets, *frames);
   if (!pages) {
     return std::unexpected(wrapError(pages, "render failed"));
   }

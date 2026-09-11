@@ -39,35 +39,22 @@ struct SiteFrames {
 std::expected<SnippetSet, BuildError>
 loadSnippets(const std::vector<std::filesystem::path> &htmlTemplates);
 
-/// @brief Validates page paths and renders every page in memory without
-/// touching the file system.
+/// @brief Validates page paths and renders every page in memory using a
+/// pre-built frame tree.
 /// @param site Parsed site config.
 /// @param snippets Snippet set compiled by loadSnippets.
-/// @param proseDirectory Directory prose files are resolved against.
+/// @param frames Frame tree built by buildSiteFrames.
 /// @return Pages in SiteConfig order, or the failure reason.
 std::expected<std::vector<RenderedPage>, BuildError>
 renderSite(const SiteConfig &site, const SnippetSet &snippets,
-           const std::filesystem::path &proseDirectory);
-
-/// @brief Renders every page in memory using a pre-built frame tree.
-/// @return Pages in SiteConfig order, or the failure reason.
-std::expected<std::vector<RenderedPage>, BuildError>
-renderSite(const SiteConfig &site, const SnippetSet &snippets,
-           const std::filesystem::path &proseDirectory,
            const SiteFrames &frames);
 
-/// @brief Renders the whole site and writes it into outputDirectory.
+/// @brief Renders the whole site into outputDirectory using a pre-built
+/// frame tree. Validation and rendering happen first so a failed build never
+/// leaves an output directory behind.
 /// @param site Parsed site config.
 /// @param snippets Snippet set compiled by loadSnippets.
 /// @param outputDirectory Destination directory for rendered pages.
-/// @param proseDirectory Directory prose files are resolved against.
-/// @return void on success, or the failure reason.
-std::expected<void, BuildError>
-generateSite(const SiteConfig &site, const SnippetSet &snippets,
-             const std::filesystem::path &outputDirectory,
-             const std::filesystem::path &proseDirectory);
-
-/// @brief Renders and writes the whole site using a pre-built frame tree.
 /// @param frames Frame tree built by buildSiteFrames.
 /// @return void on success, or the failure reason.
 std::expected<void, BuildError>
