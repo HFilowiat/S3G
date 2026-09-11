@@ -43,6 +43,7 @@ fetchcontent_declare(
   lexbor
   GIT_REPOSITORY https://github.com/lexborisov/lexbor.git
   GIT_TAG v3.0.0
+  GIT_SHALLOW TRUE
 )
 
 fetchcontent_makeavailable(lexbor)
