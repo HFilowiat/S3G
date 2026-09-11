@@ -59,7 +59,7 @@ struct MetadataWarning {
   std::string message;
 };
 
-enum class IssueSeverity { Error, Warning, Info };
+enum class IssueSeverity { Error, Warning };
 
 struct DoctorIssue {
   std::string file;

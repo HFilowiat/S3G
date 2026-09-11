@@ -199,7 +199,7 @@ int main(int argc, char *argv[]) {
     }
 
     for (const auto &issue : report->accessibilityIssues) {
-      static constexpr std::array severityNames{"error", "warning", "info"};
+      static constexpr std::array severityNames{"error", "warning"};
       const std::string location =
           formatLocation(issue.file, issue.line, issue.column);
       std::println(stderr, "    {} [{}] {}: {}", location, issue.rule,
