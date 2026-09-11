@@ -371,41 +371,6 @@ std::pair<size_t, size_t> snippetCoordinates(const SnippetSet &snippets,
   return s3g::tpl::offsetToLineCol(src->second, byteOffset);
 }
 
-/// @brief Value/list lookup that mirrors template.cpp's Scope exactly, so
-/// soundness resolves the same scopes the renderer does.
-class FrameScope {
-public:
-  std::vector<const s3g::tpl::Frame *> stack;
-
-  /// @brief Finds a value walking the scope innermost-out.
-  /// @param name Value key.
-  /// @return The value, or nullptr when missing.
-  const std::string *lookupValue(std::string_view name) const {
-    for (const s3g::tpl::Frame *frame : std::ranges::reverse_view(stack)) {
-      const std::map<std::string, std::string>::const_iterator found =
-          frame->values.find(std::string{name});
-      if (found != frame->values.end()) {
-        return &found->second;
-      }
-    }
-    return nullptr;
-  }
-
-  /// @brief Finds a list walking the scope innermost-out.
-  /// @param name List key.
-  /// @return The list, or nullptr when missing.
-  const std::vector<s3g::tpl::Frame> *lookupList(std::string_view name) const {
-    for (const s3g::tpl::Frame *frame : std::ranges::reverse_view(stack)) {
-      const std::map<std::string, std::vector<s3g::tpl::Frame>>::const_iterator
-          found = frame->lists.find(std::string{name});
-      if (found != frame->lists.end()) {
-        return &found->second;
-      }
-    }
-    return nullptr;
-  }
-};
-
 /// @brief Appends one missing-reference finding with snippet coordinates.
 void addMissing(std::vector<s3g::SoundnessWarning> &warnings,
                 const s3g::SnippetSet &snippets, const std::string &snippet,
@@ -444,7 +409,7 @@ void collectReferencedSlots(const std::vector<s3g::tpl::Node> &nodes,
 void checkFrameNodes(const s3g::tpl::Frame &frame,
                      const std::vector<tpl::Node> &nodes,
                      const SnippetSet &snippets, bool hasNamedEntry,
-                     FrameScope &scope, const std::string &pagePath,
+                     tpl::Scope &scope, const std::string &pagePath,
                      std::vector<SoundnessWarning> &warnings) {
   for (const s3g::tpl::Node &node : nodes) {
     switch (node.kind) {
@@ -488,7 +453,7 @@ void checkFrameNodes(const s3g::tpl::Frame &frame,
         break;
       }
       for (const s3g::tpl::Frame &item : *list) {
-        s3g::FrameScope itemScope = scope;
+        s3g::tpl::Scope itemScope = scope;
         itemScope.stack.push_back(&item);
         checkFrameNodes(frame, node.children, snippets, hasNamedEntry,
                         itemScope, pagePath, warnings);
@@ -511,7 +476,7 @@ void checkFrameNodes(const s3g::tpl::Frame &frame,
 /// @brief Validates one frame against its exact scope, then recurses into
 /// the child frames of every slot the snippet references.
 void checkFrame(const tpl::Frame &frame, const SnippetSet &snippets,
-                bool hasNamedEntry, FrameScope &scope,
+                bool hasNamedEntry, tpl::Scope &scope,
                 const std::string &pagePath,
                 std::vector<SoundnessWarning> &warnings) {
   const std::map<std::string, std::vector<tpl::Node>>::const_iterator found =
@@ -533,7 +498,7 @@ void checkFrame(const tpl::Frame &frame, const SnippetSet &snippets,
       continue;
     }
     for (const tpl::Frame &child : foundSlot->second) {
-      FrameScope childScope = scope;
+      tpl::Scope childScope = scope;
       childScope.stack.push_back(&child);
       checkFrame(child, snippets, hasNamedEntry, childScope, pagePath,
                  warnings);
@@ -652,7 +617,7 @@ checkTemplateSoundnessImpl(const SiteConfig &site, const SnippetSet &snippets,
     for (size_t index = 0;
          index < activeFrames->pages.size() && index < site.pages.size();
          ++index) {
-      FrameScope scope;
+      tpl::Scope scope;
       scope.stack.push_back(&activeFrames->pages[index]);
       checkFrame(activeFrames->pages[index], snippets, hasNamedEntry, scope,
                  site.pages[index].path, warnings);

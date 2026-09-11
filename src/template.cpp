@@ -173,37 +173,6 @@ std::expected<void, BuildError> parseNodes(std::string_view text,
   return {};
 }
 
-/// @brief Scope chain for value and list lookup.
-struct Scope {
-  std::vector<const Frame *> stack;
-
-  /// @brief Walks the scope from innermost out to find a value.
-  /// @param name Value key to find.
-  /// @return The value, or nullptr if not found.
-  const std::string *lookupValue(std::string_view name) const {
-    for (const Frame *frame : std::ranges::reverse_view(stack)) {
-      const auto found = frame->values.find(std::string{name});
-      if (found != frame->values.end()) {
-        return &found->second;
-      }
-    }
-    return nullptr;
-  }
-
-  /// @brief Walks the scope from innermost out to find a list.
-  /// @param name List key to look up.
-  /// @return The list, or nullptr if not found.
-  const std::vector<Frame> *lookupList(std::string_view name) const {
-    for (const Frame *frame : std::ranges::reverse_view(stack)) {
-      const auto found = frame->lists.find(std::string{name});
-      if (found != frame->lists.end()) {
-        return &found->second;
-      }
-    }
-    return nullptr;
-  }
-};
-
 /// @brief Locates the compiled nodes for a frame's snippet.
 /// @param frame Frame whose snippet is looked up.
 /// @param snippets Compiled snippets keyed by name.
@@ -308,6 +277,26 @@ renderNodes(const std::vector<Node> &nodes, const Scope &scope,
 }
 
 } // namespace
+
+const std::string *Scope::lookupValue(std::string_view name) const {
+  for (const Frame *frame : std::ranges::reverse_view(stack)) {
+    const auto found = frame->values.find(std::string{name});
+    if (found != frame->values.end()) {
+      return &found->second;
+    }
+  }
+  return nullptr;
+}
+
+const std::vector<Frame> *Scope::lookupList(std::string_view name) const {
+  for (const Frame *frame : std::ranges::reverse_view(stack)) {
+    const auto found = frame->lists.find(std::string{name});
+    if (found != frame->lists.end()) {
+      return &found->second;
+    }
+  }
+  return nullptr;
+}
 
 std::pair<size_t, size_t> offsetToLineCol(std::string_view text,
                                           size_t offset) {

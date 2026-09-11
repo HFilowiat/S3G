@@ -20,6 +20,22 @@ struct Frame {
   std::map<std::string, std::vector<Frame>> slots;
 };
 
+/// @brief Scope chain for value and list lookup, shared by the renderer and
+/// template soundness so both resolve scopes identically.
+struct Scope {
+  std::vector<const Frame *> stack;
+
+  /// @brief Walks the scope from innermost out to find a value.
+  /// @param name Value key to find.
+  /// @return The value, or nullptr if not found.
+  const std::string *lookupValue(std::string_view name) const;
+
+  /// @brief Walks the scope from innermost out to find a list.
+  /// @param name List key to look up.
+  /// @return The list, or nullptr if not found.
+  const std::vector<Frame> *lookupList(std::string_view name) const;
+};
+
 struct Node {
   enum class Kind { Text, Value, Slot, When, Each };
   Kind kind = Kind::Text;
