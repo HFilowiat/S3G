@@ -16,7 +16,7 @@ std::expected<Node, BuildError> parseFile(const std::filesystem::path &path) {
   std::ifstream stream(path);
   if (!stream) {
     return std::unexpected(
-        BuildError{std::string{"can't open "} + path.string(), {}, 0, 0, 0});
+        BuildError{std::string{"can't open "} + path.string()});
   }
   const std::string contents(std::istreambuf_iterator<char>(stream), {});
 
@@ -27,8 +27,8 @@ std::expected<Node, BuildError> parseFile(const std::filesystem::path &path) {
   case Format::PlainText:
     return parsePlainText(contents);
   default:
-    return std::unexpected(BuildError{
-        std::string{"unknown format for "} + path.string(), {}, 0, 0, 0});
+    return std::unexpected(
+        BuildError{std::string{"unknown format for "} + path.string()});
   }
 }
 

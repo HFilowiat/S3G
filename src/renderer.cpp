@@ -81,11 +81,7 @@ buildElementFrame(const Element &element, tpl::Frame &out,
          prosePathStr[proseDirStr.size()] !=
              '/')) { // generic_string guarantees / even on Windows
       return std::unexpected(BuildError{"prose path '" + *element.from +
-                                            "' escapes --prose directory",
-                                        {},
-                                        0,
-                                        0,
-                                        0});
+                                        "' escapes --prose directory"});
     }
 
     const std::expected<prose::Node, BuildError> parsed =
@@ -115,11 +111,7 @@ std::expected<void, BuildError> writeFile(const std::filesystem::path &path,
     std::filesystem::create_directories(parent, ec);
     if (ec) {
       return std::unexpected(BuildError{"can't create directory for " +
-                                            path.string() + ": " + ec.message(),
-                                        {},
-                                        0,
-                                        0,
-                                        0});
+                                        path.string() + ": " + ec.message()});
     }
   }
 
@@ -127,14 +119,13 @@ std::expected<void, BuildError> writeFile(const std::filesystem::path &path,
   {
     std::ofstream stream(tempPath);
     if (!stream) {
-      return std::unexpected(BuildError{
-          "can't open " + tempPath.string() + " for writing", {}, 0, 0, 0});
+      return std::unexpected(
+          BuildError{"can't open " + tempPath.string() + " for writing"});
     }
 
     stream << content;
     if (!stream) {
-      return std::unexpected(
-          BuildError{"failed writing " + tempPath.string(), {}, 0, 0, 0});
+      return std::unexpected(BuildError{"failed writing " + tempPath.string()});
     }
   }
 
@@ -149,11 +140,7 @@ std::expected<void, BuildError> writeFile(const std::filesystem::path &path,
       std::error_code removeEc;
       std::filesystem::remove(tempPath, removeEc);
       return std::unexpected(BuildError{"can't replace existing page at " +
-                                            path.string() + ": " + ec.message(),
-                                        {},
-                                        0,
-                                        0,
-                                        0});
+                                        path.string() + ": " + ec.message()});
     }
   }
 #endif // _WIN32
@@ -163,11 +150,7 @@ std::expected<void, BuildError> writeFile(const std::filesystem::path &path,
     std::error_code removeEc;
     std::filesystem::remove(tempPath, removeEc);
     return std::unexpected(BuildError{"can't put rendered page in place at " +
-                                          path.string() + ": " + ec.message(),
-                                      {},
-                                      0,
-                                      0,
-                                      0});
+                                      path.string() + ": " + ec.message()});
   }
 
   return {};
@@ -259,17 +242,12 @@ loadSnippets(const std::vector<std::filesystem::path> &htmlTemplates) {
 
     if (set.nodes.contains(name)) {
       return std::unexpected(BuildError{"duplicate snippet name '" + name +
-                                            "' in " + file.string(),
-                                        {},
-                                        0,
-                                        0,
-                                        0});
+                                        "' in " + file.string()});
     }
 
     std::ifstream stream(file);
     if (!stream) {
-      return std::unexpected(
-          BuildError{"can't open snippet '" + name + "'", {}, 0, 0, 0});
+      return std::unexpected(BuildError{"can't open snippet '" + name + "'"});
     }
 
     std::string contents(std::istreambuf_iterator<char>(stream), {});
@@ -281,11 +259,8 @@ loadSnippets(const std::vector<std::filesystem::path> &htmlTemplates) {
           tpl::offsetToLineCol(contents, parsed.error().byteOffset);
 
       return std::unexpected(
-          setPosition(BuildError{name + ": " + parsed.error().formatted(),
-                                 {},
-                                 parsed.error().byteOffset,
-                                 0,
-                                 0},
+          setPosition(at(name + ": " + parsed.error().formatted(),
+                         parsed.error().byteOffset),
                       line, col));
     }
 
@@ -395,21 +370,17 @@ renderSiteFromFrames(const SiteConfig &site,
   std::set<std::string> seenPaths;
   for (const Page &page : site.pages) {
     if (page.path.empty()) {
-      return std::unexpected(BuildError{"page has an empty path", {}, 0, 0, 0});
+      return std::unexpected(BuildError{"page has an empty path"});
     }
     if (seenPaths.contains(page.path)) {
       return std::unexpected(
-          BuildError{"duplicate page path '" + page.path + "'", {}, 0, 0, 0});
+          BuildError{"duplicate page path '" + page.path + "'"});
     }
     const std::string ext =
         std::filesystem::path(page.path).extension().string();
     if (ext != ".html" && ext != ".htm") {
-      return std::unexpected(BuildError{
-          "page path '" + page.path + "' does not have an .html extension",
-          {},
-          0,
-          0,
-          0});
+      return std::unexpected(BuildError{"page path '" + page.path +
+                                        "' does not have an .html extension"});
     }
     seenPaths.insert(page.path);
   }
@@ -417,7 +388,7 @@ renderSiteFromFrames(const SiteConfig &site,
   const std::map<std::string, std::vector<tpl::Node>>::const_iterator
       pageNodes = nodes.find("page");
   if (pageNodes == nodes.end()) {
-    return std::unexpected(BuildError{"unknown snippet 'page'", {}, 0, 0, 0});
+    return std::unexpected(BuildError{"unknown snippet 'page'"});
   }
 
   std::vector<RenderedPage> pages;
@@ -477,12 +448,8 @@ generateSite(const SiteConfig &site, const SnippetSet &snippets,
   std::filesystem::create_directories(outputDirectory, ec);
   if (ec) {
     return std::unexpected(BuildError{"can't create output directory " +
-                                          outputDirectory.string() + ": " +
-                                          ec.message(),
-                                      {},
-                                      0,
-                                      0,
-                                      0});
+                                      outputDirectory.string() + ": " +
+                                      ec.message()});
   }
 
   for (const RenderedPage &page : *pages) {

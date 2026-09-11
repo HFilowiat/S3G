@@ -69,7 +69,7 @@ std::expected<void, BuildError> requirePath(const std::string &role,
   }
   if (!*found) {
     return std::unexpected(
-        BuildError{role + " '" + path.string() + "' not found", {}, 0, 0, 0});
+        BuildError{role + " '" + path.string() + "' not found"});
   }
   if (!quiet) {
     std::println("{} found", path.string());

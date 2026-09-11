@@ -20,11 +20,7 @@ copyStatic(const std::filesystem::path &sourceDirectory,
     if (ec) {
       return std::unexpected(
           BuildError{"error while checking static directory " +
-                         sourceDirectory.string() + ": " + ec.message(),
-                     {},
-                     0,
-                     0,
-                     0});
+                     sourceDirectory.string() + ": " + ec.message()});
     }
     return {};
   }
@@ -37,12 +33,8 @@ copyStatic(const std::filesystem::path &sourceDirectory,
 
   if (ec) {
     return std::unexpected(BuildError{"failed to copy static files from " +
-                                          sourceDirectory.string() + ": " +
-                                          ec.message(),
-                                      {},
-                                      0,
-                                      0,
-                                      0});
+                                      sourceDirectory.string() + ": " +
+                                      ec.message()});
   }
 
   return {};

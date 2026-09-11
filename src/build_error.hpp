@@ -13,9 +13,16 @@ namespace s3g {
 /// optional contextual prefix, and a source position. The byte offset is
 /// recorded as soon as it is known; line/column are filled in only at the
 /// boundary that still owns the owning text, so conversion happens once.
+///
+/// Construction forms, in increasing position fidelity:
+///   - `BuildError{"message"}` plain reason, no source position;
+///   - `at("message", byteOffset)` when the byte offset is known while the
+///     owning text is still in scope;
+///   - `setPosition(error, line, column)` to fill in line/column at the
+///     boundary that still has the source text.
 struct BuildError {
   std::string message;   ///< Leaf failure reason.
-  std::string context;   ///< Where it happened; empty at the root.
+  std::string context{}; ///< Where it happened; empty at the root.
   size_t byteOffset = 0; ///< 0 when unknown
   size_t line = 0;       ///< 1-based line, 0 when unknown.
   size_t column = 0;     ///< 1-based column, 0 when unknown.

@@ -522,17 +522,12 @@ std::expected<SiteConfig, BuildError> parseConfig(std::string_view path) {
   const glz::error_ctx error = glz::read_file_yaml(node, path, buffer);
   if (error) {
     return std::unexpected(BuildError{std::string{"failed to parse YAML: "} +
-                                          glz::format_error(error, node),
-                                      {},
-                                      0,
-                                      0,
-                                      0});
+                                      glz::format_error(error, node)});
   }
   SiteConfig site;
   std::string conversionError;
   if (!convertSiteConfig(node, site, conversionError)) {
-    return std::unexpected(
-        BuildError{"invalid config: " + conversionError, {}, 0, 0, 0});
+    return std::unexpected(BuildError{"invalid config: " + conversionError});
   }
   return site;
 }

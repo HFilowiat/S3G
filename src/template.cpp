@@ -26,14 +26,6 @@ std::string_view trim(std::string_view text) {
   return text.substr(first, last - first + 1);
 }
 
-/// @brief Builds a BuildError for a template source position.
-/// @param message Failure reason.
-/// @param offset Byte offset of the offending "{{" tag.
-/// @return The error with its offset set and no position yet.
-BuildError tplError(std::string message, size_t offset) {
-  return {std::move(message), {}, offset, 0, 0};
-}
-
 /// @brief Block opening tags: token prefix, resulting node kind, error text
 /// when the key is missing.
 constexpr struct BlockTag {
@@ -92,7 +84,7 @@ std::expected<void, BuildError> parseNodes(std::string_view text,
 
     if (token == "#when" || token == "#each") {
       return std::unexpected(
-          tplError("{{" + std::string{token} + "}} requires a key", open));
+          at("{{" + std::string{token} + "}} requires a key", open));
     }
 
     bool matchedBlock = false;
@@ -103,8 +95,7 @@ std::expected<void, BuildError> parseNodes(std::string_view text,
 
       const std::string_view name = trim(token.substr(tag.prefix.size()));
       if (name.empty()) {
-        return std::unexpected(
-            tplError(std::string{tag.missingKeyError}, open));
+        return std::unexpected(at(std::string{tag.missingKeyError}, open));
       }
 
       Node node;
@@ -134,29 +125,29 @@ std::expected<void, BuildError> parseNodes(std::string_view text,
         return {};
       }
 
-      return std::unexpected(tplError(
-          "mismatched closing tag '{{" + std::string{token} + "}}'", open));
+      return std::unexpected(
+          at("mismatched closing tag '{{" + std::string{token} + "}}'", open));
     }
 
     if (token.starts_with("/")) {
-      return std::unexpected(tplError(
-          "unknown closing tag '{{" + std::string{token} + "}}'", open));
+      return std::unexpected(
+          at("unknown closing tag '{{" + std::string{token} + "}}'", open));
     }
 
     if (token.starts_with("#")) {
       return std::unexpected(
-          tplError("unknown block tag '{{" + std::string{token} + "}}'", open));
+          at("unknown block tag '{{" + std::string{token} + "}}'", open));
     }
 
     if (token == "slot") {
-      return std::unexpected(tplError("{{slot}} requires a name", open));
+      return std::unexpected(at("{{slot}} requires a name", open));
     }
 
     if (token.starts_with("slot ")) {
       const std::string_view name = trim(token.substr(5));
 
       if (name.empty()) {
-        return std::unexpected(tplError("{{slot}} requires a name", open));
+        return std::unexpected(at("{{slot}} requires a name", open));
       }
 
       Node node;
@@ -175,7 +166,7 @@ std::expected<void, BuildError> parseNodes(std::string_view text,
   }
 
   if (!expectedEnd.empty()) {
-    return std::unexpected(tplError(
+    return std::unexpected(at(
         "unclosed block '{{#" + std::string{expectedEnd} + "}}'", text.size()));
   }
 
@@ -223,7 +214,7 @@ frameNodes(const Frame &frame,
   const auto found = snippets.find(frame.snippet);
   if (found == snippets.end()) {
     return std::unexpected(
-        BuildError{"unknown snippet '" + frame.snippet + "'", {}, 0, 0, 0});
+        BuildError{"unknown snippet '" + frame.snippet + "'"});
   }
   return &found->second;
 }

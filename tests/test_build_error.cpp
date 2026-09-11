@@ -10,8 +10,8 @@ using namespace s3g;
 
 namespace {
 
-using s3g::BuildError;
 using s3g::at;
+using s3g::BuildError;
 using s3g::setPosition;
 using s3g::wrapError;
 
@@ -45,6 +45,15 @@ TEST_CASE("at sets an offset and no position") {
   CHECK(err.byteOffset == 5);
   CHECK(err.line == 0);
   CHECK(err.column == 0);
+}
+
+TEST_CASE("BuildError default form initialises empty positions") {
+  BuildError plain{"boom"};
+  CHECK(plain.formatted() == "boom");
+  CHECK(plain.context.empty());
+  CHECK(plain.byteOffset == 0);
+  CHECK(plain.line == 0);
+  CHECK(plain.column == 0);
 }
 
 } // namespace

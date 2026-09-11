@@ -208,7 +208,7 @@ std::expected<Node, BuildError> parseMarkdown(std::string_view text) {
       md_parse(text.data(), static_cast<MD_SIZE>(text.size()), &parser, &state);
 
   if (result != 0) {
-    return std::unexpected(BuildError{"markdown parse failed", {}, 0, 0, 0});
+    return std::unexpected(BuildError{"markdown parse failed"});
   }
 
   return std::move(state.root);

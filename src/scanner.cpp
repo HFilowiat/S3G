@@ -22,11 +22,7 @@ findHtmlFiles(const std::filesystem::path &templatesDirectory) {
 
   if (ec) {
     return std::unexpected(BuildError{
-        "can't scan " + templatesDirectory.string() + ": " + ec.message(),
-        {},
-        0,
-        0,
-        0});
+        "can't scan " + templatesDirectory.string() + ": " + ec.message()});
   }
 
   const std::filesystem::recursive_directory_iterator end;

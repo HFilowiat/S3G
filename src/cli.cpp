@@ -70,7 +70,7 @@ std::expected<bool, s3g::BuildError> pathExists(std::string_view pathToCheck) {
   std::error_code ec;
   const bool exists = std::filesystem::exists(pathToCheck, ec);
   if (ec) {
-    return std::unexpected(s3g::BuildError{ec.message(), {}, 0, 0, 0});
+    return std::unexpected(s3g::BuildError{ec.message()});
   }
   return exists;
 }
