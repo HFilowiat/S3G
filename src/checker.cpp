@@ -512,43 +512,12 @@ void checkFrame(const tpl::Frame &frame, const SnippetSet &snippets,
   }
 }
 
-/// @brief Scope-insensitive missing pass, used only when the frame tree
-/// cannot be built (audit must not fail over unreadable prose).
-void appendSiteWideMissing(
-    const std::map<std::string, TemplateReference> &references,
-    const std::map<std::string, TemplateReference> &slotReferences,
-    const std::set<std::string> &provided,
-    const std::set<std::string> &providedSlots, const SnippetSet &snippets,
-    std::vector<SoundnessWarning> &warnings) {
-  for (const auto &[name, ref] : references) {
-    if (provided.contains(name)) {
-      continue;
-    }
-    const auto [line, column] =
-        snippetCoordinates(snippets, ref.snippet, ref.byteOffset);
-    warnings.push_back(
-        SoundnessWarning{ref.snippet, line, column, name, true, false, {}});
-  }
-  for (const auto &[name, ref] : slotReferences) {
-    if (providedSlots.contains(name)) {
-      continue;
-    }
-    const auto [line, column] =
-        snippetCoordinates(snippets, ref.snippet, ref.byteOffset);
-    warnings.push_back(
-        SoundnessWarning{ref.snippet, line, column, name, true, true, {}});
-  }
-}
-
 } // namespace
 
-/// @brief Core soundness pass. Walks each page's exact frame tree when
-/// available (frames), otherwise builds it from proseDirectory, falling back
-/// to the scope-insensitive heuristic when frame building fails.
+/// @brief Core soundness pass. Walks each page's exact frame tree.
 std::vector<SoundnessWarning>
 checkTemplateSoundnessImpl(const SiteConfig &site, const SnippetSet &snippets,
-                           const std::filesystem::path &proseDirectory,
-                           const SiteFrames *frames) {
+                           const SiteFrames &frames) {
   TemplateReferences references;
   for (const auto &[name, nodes] : snippets.nodes) {
     references.collect(nodes, name);
@@ -601,30 +570,12 @@ checkTemplateSoundnessImpl(const SiteConfig &site, const SnippetSet &snippets,
 
   std::vector<SoundnessWarning> warnings;
 
-  const SiteFrames *activeFrames = frames;
-  std::expected<SiteFrames, BuildError> builtFrames =
-      std::unexpected(BuildError{});
-  if (activeFrames == nullptr) {
-    const std::expected<SiteFrames, BuildError> candidate =
-        buildSiteFrames(site, proseDirectory);
-    if (candidate) {
-      builtFrames = *candidate;
-      activeFrames = &*builtFrames;
-    }
-  }
-
-  if (activeFrames != nullptr) {
-    for (size_t index = 0;
-         index < activeFrames->pages.size() && index < site.pages.size();
-         ++index) {
-      tpl::Scope scope;
-      scope.stack.push_back(&activeFrames->pages[index]);
-      checkFrame(activeFrames->pages[index], snippets, names.hasNamedEntry,
-                 scope, site.pages[index].path, warnings);
-    }
-  } else {
-    appendSiteWideMissing(references.values, references.slots, names.provided,
-                          names.providedSlots, snippets, warnings);
+  for (size_t index = 0; index < frames.pages.size() && index < site.pages.size();
+       ++index) {
+    tpl::Scope scope;
+    scope.stack.push_back(&frames.pages[index]);
+    checkFrame(frames.pages[index], snippets, names.hasNamedEntry,
+               scope, site.pages[index].path, warnings);
   }
 
   for (const std::string &name : names.provided) {
@@ -653,24 +604,28 @@ checkTemplateSoundnessImpl(const SiteConfig &site, const SnippetSet &snippets,
 /// references are resolved against each rendered frame's exact scope chain
 /// (same rules as the renderer), so findings carry the concrete snippet
 /// line:column plus the page where the reference fails; unused provided
-/// values stay a site-wide pass. Falls back to a scope-insensitive heuristic
-/// when the frame tree cannot be built.
-std::vector<SoundnessWarning>
+/// values stay a site-wide pass. Fails when the frame tree cannot be built.
+std::expected<std::vector<SoundnessWarning>, BuildError>
 checkTemplateSoundness(const SiteConfig &site, const SnippetSet &snippets,
                        const std::filesystem::path &proseDirectory) {
-  return checkTemplateSoundnessImpl(site, snippets, proseDirectory, nullptr);
+  const std::expected<SiteFrames, BuildError> frames =
+      buildSiteFrames(site, proseDirectory);
+  if (!frames) {
+    return std::unexpected(wrapError(frames, "soundness"));
+  }
+  return checkTemplateSoundnessImpl(site, snippets, *frames);
 }
 
 AuditReport runAudit(const SiteConfig &site, const SnippetSet &snippets,
                      const std::filesystem::path &proseDirectory,
-                     const SiteFrames *frames) {
+                     const SiteFrames &frames) {
   AuditReport report;
 
   const std::set<std::string> pagePaths = buildPagePaths(site);
   report.brokenLinks = checkInternalLinks(site, proseDirectory, pagePaths);
   report.metadataWarnings = checkMetadata(site);
   report.soundnessWarnings =
-      checkTemplateSoundnessImpl(site, snippets, proseDirectory, frames);
+      checkTemplateSoundnessImpl(site, snippets, frames);
 
   return report;
 }
@@ -699,7 +654,7 @@ runDoctor(const SiteConfig &site, const SnippetSet &snippets,
   }
 
   DoctorReport report;
-  report.audit = runAudit(site, snippets, proseDirectory, &*frames);
+  report.audit = runAudit(site, snippets, proseDirectory, *frames);
 
   for (const RenderedPage &page : *pages) {
     std::vector<DoctorIssue> issues =

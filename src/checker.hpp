@@ -38,31 +38,31 @@ checkInternalLinks(const s3g::SiteConfig &site,
 /// against the exact scope chain (same rules as the renderer), so findings
 /// carry snippet line:column plus the page where the reference
 /// fails; unused provided values stay a site-wide pass (a value can satisfy
-/// an ancestor scope). Falls back to a scope-insensitive heuristic when the
-/// frame tree cannot be built.
+/// an ancestor scope).
 /// @param site Parsed site config.
 /// @param snippets Snippet set compiled by loadSnippets.
 /// @param proseDirectory Directory `from` paths are resolved against.
 /// @return Missing-reference findings first (with coordinates), then
-///         unused-value findings, both alphabetically.
-std::vector<s3g::SoundnessWarning>
+///         unused-value findings, both alphabetically, or the failure reason
+///         when the frame tree cannot be built.
+std::expected<std::vector<s3g::SoundnessWarning>, s3g::BuildError>
 checkTemplateSoundness(const s3g::SiteConfig &site,
                        const s3g::SnippetSet &snippets,
                        const std::filesystem::path &proseDirectory);
 
 /// @brief Gathers every config/template finding in one pass: broken links,
 /// metadata warnings and template soundness. Cannot fail, individual checks
-/// skip unreadable inputs. When frames is null the soundness pass builds the
-/// frame tree itself (reading prose once).
+/// skip unreadable inputs. The caller must build the frame tree once and
+/// supply it, so prose is read a single time.
 /// @param site Parsed site config.
 /// @param snippets Snippet set compiled by loadSnippets.
 /// @param proseDirectory Directory prose files are resolved against.
-/// @param frames Pre-built frame tree to reuse, or nullptr to build it.
+/// @param frames Pre-built frame tree to reuse.
 /// @return The combined findings.
 s3g::AuditReport runAudit(const s3g::SiteConfig &site,
                           const s3g::SnippetSet &snippets,
                           const std::filesystem::path &proseDirectory,
-                          const s3g::SiteFrames *frames = nullptr);
+                          const s3g::SiteFrames &frames);
 
 /// @brief Runs a full site audit: renders pages in memory, then checks
 /// links, metadata, soundness and accessibility.

@@ -240,7 +240,7 @@ int main(int argc, char *argv[]) {
   }
 
   const AuditReport audit =
-      s3g::runAudit(*site, *snippets, options.proseDir, &*frames);
+      s3g::runAudit(*site, *snippets, options.proseDir, *frames);
 
   if (!audit.brokenLinks.empty()) {
     for (const LinkCheckResult &link : audit.brokenLinks) {

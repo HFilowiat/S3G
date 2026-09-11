@@ -20,6 +20,20 @@ using namespace s3g;
 /// touched because no element carries a `from` field.
 const std::filesystem::path kUnusedProse{"./prose"};
 
+/// @brief Runs the soundness pass, failing the test if frames cannot be built.
+/// @param site A SiteConfig for checkTemplateSoundness
+/// @param snippets Snippet set of the site
+/// @param proseDir Prose directory for `from` elements
+/// @return The soundness findings
+std::vector<SoundnessWarning>
+requireSoundness(const SiteConfig &site, const SnippetSet &snippets,
+                 const std::filesystem::path &proseDir) {
+  const std::expected<std::vector<SoundnessWarning>, BuildError> warnings =
+      checkTemplateSoundness(site, snippets, proseDir);
+  REQUIRE(warnings.has_value());
+  return *warnings;
+}
+
 TEST_CASE("checkInternalLinks detects broken nav link") {
   SiteConfig site;
   site.title = "Site";
@@ -409,7 +423,7 @@ TEST_CASE("checkTemplateSoundness accepts empty lists") {
   const auto snippets = loadSnippets(templates);
   REQUIRE(snippets.has_value());
 
-  CHECK(checkTemplateSoundness(site, *snippets, proseDir.path()).empty());
+  CHECK(requireSoundness(site, *snippets, proseDir.path()).empty());
 }
 
 TEST_CASE("checkTemplateSoundness tracks custom page fields") {
@@ -443,7 +457,7 @@ TEST_CASE("checkTemplateSoundness tracks custom page fields") {
   REQUIRE(snippets.has_value());
 
   const std::vector<SoundnessWarning> warnings =
-      checkTemplateSoundness(site, *snippets, proseDir.path());
+      requireSoundness(site, *snippets, proseDir.path());
 
   REQUIRE(warnings.size() == 1);
   CHECK_FALSE(warnings[0].missing);
@@ -485,7 +499,7 @@ TEST_CASE("checkTemplateSoundness warns on unused slot structure") {
   REQUIRE(snippets.has_value());
 
   const std::vector<SoundnessWarning> warnings =
-      checkTemplateSoundness(site, *snippets, proseDir.path());
+      requireSoundness(site, *snippets, proseDir.path());
 
   REQUIRE(warnings.size() == 1);
   CHECK_FALSE(warnings[0].missing);
@@ -526,7 +540,7 @@ TEST_CASE("checkTemplateSoundness accepts filled and unfilled slots") {
   const auto snippets = loadSnippets(templates);
   REQUIRE(snippets.has_value());
 
-  CHECK(checkTemplateSoundness(site, *snippets, proseDir.path()).empty());
+  CHECK(requireSoundness(site, *snippets, proseDir.path()).empty());
 }
 
 TEST_CASE("runAudit aggregates link, metadata and soundness findings") {
@@ -559,7 +573,10 @@ TEST_CASE("runAudit aggregates link, metadata and soundness findings") {
   REQUIRE(snippets.has_value());
 
   TestDir proseDir;
-  const AuditReport audit = runAudit(site, *snippets, proseDir.path());
+  const std::expected<SiteFrames, BuildError> frames =
+      buildSiteFrames(site, proseDir.path());
+  REQUIRE(frames.has_value());
+  const AuditReport audit = runAudit(site, *snippets, proseDir.path(), *frames);
 
   REQUIRE(audit.brokenLinks.size() == 1);
   CHECK(audit.brokenLinks[0].sourcePage == "index.html");
@@ -792,7 +809,7 @@ TEST_CASE("checkTemplateSoundness locates missing references") {
   REQUIRE(snippets.has_value());
 
   const std::vector<SoundnessWarning> warnings =
-      checkTemplateSoundness(site, *snippets, proseDir.path());
+      requireSoundness(site, *snippets, proseDir.path());
 
   REQUIRE(warnings.size() == 2);
 
@@ -837,7 +854,7 @@ TEST_CASE("checkTemplateSoundness accepts fully wired lists") {
   const auto snippets = loadSnippets(templates);
   REQUIRE(snippets.has_value());
 
-  CHECK(checkTemplateSoundness(site, *snippets, proseDir.path()).empty());
+  CHECK(requireSoundness(site, *snippets, proseDir.path()).empty());
 }
 
 TEST_CASE("checkTemplateSoundness flags dead config values") {
@@ -867,7 +884,7 @@ TEST_CASE("checkTemplateSoundness flags dead config values") {
   REQUIRE(snippets.has_value());
 
   const std::vector<SoundnessWarning> warnings =
-      checkTemplateSoundness(site, *snippets, proseDir.path());
+      requireSoundness(site, *snippets, proseDir.path());
 
   REQUIRE(warnings.size() == 1);
   CHECK(warnings[0].missing == false);
@@ -911,7 +928,7 @@ TEST_CASE("checkTemplateSoundness sibling value does not satisfy sibling frame")
   REQUIRE(snippets.has_value());
 
   const std::vector<SoundnessWarning> warnings =
-      checkTemplateSoundness(site, *snippets, proseDir.path());
+      requireSoundness(site, *snippets, proseDir.path());
 
   REQUIRE(warnings.size() == 1);
   CHECK(warnings[0].missing == true);
@@ -959,7 +976,7 @@ TEST_CASE("checkTemplateSoundness ancestor value satisfies nested frame") {
   const auto snippets = loadSnippets(templates);
   REQUIRE(snippets.has_value());
 
-  CHECK(checkTemplateSoundness(site, *snippets, proseDir.path()).empty());
+  CHECK(requireSoundness(site, *snippets, proseDir.path()).empty());
 }
 
 TEST_CASE("checkTemplateSoundness checks references inside a truthy when") {
@@ -994,7 +1011,7 @@ TEST_CASE("checkTemplateSoundness checks references inside a truthy when") {
   REQUIRE(snippets.has_value());
 
   const std::vector<SoundnessWarning> warnings =
-      checkTemplateSoundness(site, *snippets, proseDir.path());
+      requireSoundness(site, *snippets, proseDir.path());
 
   REQUIRE(warnings.size() == 1);
   CHECK(warnings[0].missing);
@@ -1035,7 +1052,7 @@ TEST_CASE("checkTemplateSoundness accepts provided values in truthy when") {
   const auto snippets = loadSnippets(templates);
   REQUIRE(snippets.has_value());
 
-  CHECK(checkTemplateSoundness(site, *snippets, proseDir.path()).empty());
+  CHECK(requireSoundness(site, *snippets, proseDir.path()).empty());
 }
 
 TEST_CASE("checkTemplateSoundness ignores references inside a falsy when") {
@@ -1069,7 +1086,7 @@ TEST_CASE("checkTemplateSoundness ignores references inside a falsy when") {
   const auto snippets = loadSnippets(templates);
   REQUIRE(snippets.has_value());
 
-  CHECK(checkTemplateSoundness(site, *snippets, proseDir.path()).empty());
+  CHECK(requireSoundness(site, *snippets, proseDir.path()).empty());
 }
 
 TEST_CASE("checkTemplateSoundness checks when children only for non-empty lists") {
@@ -1104,7 +1121,7 @@ TEST_CASE("checkTemplateSoundness checks when children only for non-empty lists"
   REQUIRE(snippets.has_value());
 
   const std::vector<SoundnessWarning> warnings =
-      checkTemplateSoundness(site, *snippets, proseDir.path());
+      requireSoundness(site, *snippets, proseDir.path());
 
   REQUIRE(warnings.size() == 1);
   CHECK(warnings[0].missing);
@@ -1142,66 +1159,5 @@ TEST_CASE("checkTemplateSoundness skips when children for empty lists") {
   const auto snippets = loadSnippets(templates);
   REQUIRE(snippets.has_value());
 
-  CHECK(checkTemplateSoundness(site, *snippets, proseDir.path()).empty());
-}
-
-TEST_CASE("framed runAudit matches self-built soundness") {
-  TestDir templatesDirectory;
-  TestDir proseDir;
-  writeTextFile(templatesDirectory.file("page.html"),
-                "{{siteTitle}}|{{title}}|{{date}}|{{description}}"
-                "{{slot body}}");
-  writeTextFile(templatesDirectory.file("card.html"),
-                "<div>{{ hasItem }}{{ ghostItem }}</div>");
-
-  SiteConfig site;
-  site.title = "Site";
-
-  Page page;
-  page.path = "index.html";
-  page.title = "Home";
-
-  Element element;
-  element.snippet = "card";
-  element.values["hasItem"] = "kept";
-  page.elements.push_back(element);
-  site.pages.push_back(page);
-
-  const std::vector<std::filesystem::path> templates = {
-      templatesDirectory.file("page.html"),
-      templatesDirectory.file("card.html")};
-
-  const auto snippets = loadSnippets(templates);
-  REQUIRE(snippets.has_value());
-
-  const std::expected<SiteFrames, BuildError> frames =
-      buildSiteFrames(site, proseDir.path());
-  REQUIRE(frames.has_value());
-
-  const AuditReport framed =
-      runAudit(site, *snippets, proseDir.path(), &*frames);
-  const AuditReport selfBuilt =
-      runAudit(site, *snippets, proseDir.path());
-
-  REQUIRE(framed.soundnessWarnings.size() == 1);
-  CHECK(framed.soundnessWarnings[0].name == "ghostItem");
-  REQUIRE(framed.soundnessWarnings.size() == selfBuilt.soundnessWarnings.size());
-  for (size_t index = 0; index < framed.soundnessWarnings.size(); ++index) {
-    const SoundnessWarning &a = framed.soundnessWarnings[index];
-    const SoundnessWarning &b = selfBuilt.soundnessWarnings[index];
-    CHECK(a.snippet == b.snippet);
-    CHECK(a.line == b.line);
-    CHECK(a.column == b.column);
-    CHECK(a.name == b.name);
-    CHECK(a.missing == b.missing);
-    CHECK(a.isSlot == b.isSlot);
-    CHECK(a.hint == b.hint);
-  }
-  REQUIRE(framed.brokenLinks.size() == selfBuilt.brokenLinks.size());
-  for (size_t index = 0; index < framed.brokenLinks.size(); ++index) {
-    CHECK(framed.brokenLinks[index].sourcePage ==
-          selfBuilt.brokenLinks[index].sourcePage);
-    CHECK(framed.brokenLinks[index].linkTarget ==
-          selfBuilt.brokenLinks[index].linkTarget);
-  }
+  CHECK(requireSoundness(site, *snippets, proseDir.path()).empty());
 }
