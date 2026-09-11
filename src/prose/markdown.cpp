@@ -14,26 +14,35 @@ namespace s3g {
 namespace prose {
 namespace {
 
-///@brief Accumulator state for building the AST from md4c callbacks
+/// @brief Accumulator state for building the AST from md4c callbacks.
+/// Open nodes are owned by the stack and attached to their parent only when
+/// closed, so no node address outlives a container. This keeps std::vector
+/// children safe under reallocation.
 struct ParseState {
-  std::vector<Node *> stack;
-  Node root;
+  std::vector<Node> stack;
 
-  ParseState() { root.kind = NodeKind::Document; }
-
-  void push(Node node) {
-    stack.back()->children.push_back(std::move(node));
-    stack.push_back(&stack.back()->children.back());
+  ParseState() {
+    Node doc;
+    doc.kind = NodeKind::Document;
+    stack.push_back(std::move(doc));
   }
 
-  void pop() { stack.pop_back(); }
+  /// @brief Opens a new node that owns its subtree until closed.
+  void push(Node node) { stack.push_back(std::move(node)); }
+
+  /// @brief Closes the current node and attaches it to its parent.
+  void pop() {
+    Node finished = std::move(stack.back());
+    stack.pop_back();
+    stack.back().children.push_back(std::move(finished));
+  }
 
   /// @brief Appends raw text to the current node as a Text child.
   void appendText(const char *text, MD_SIZE size) {
     Node textNode;
     textNode.kind = NodeKind::Text;
     textNode.text.assign(text, size);
-    stack.back()->children.push_back(std::move(textNode));
+    stack.back().children.push_back(std::move(textNode));
   }
 };
 
@@ -110,9 +119,11 @@ int enterBlock(MD_BLOCKTYPE type, void *detail, void *userdata) {
   }
 }
 
-int leaveBlock(MD_BLOCKTYPE, void * /*detail*/, void *userdata) {
+int leaveBlock(MD_BLOCKTYPE type, void * /*detail*/, void *userdata) {
   auto &state = *static_cast<ParseState *>(userdata);
-  state.pop();
+  if (type != MD_BLOCK_DOC && type != MD_BLOCK_HTML) {
+    state.pop();
+  }
   return 0;
 }
 
@@ -144,9 +155,12 @@ int enterSpan(MD_SPANTYPE type, void *detail, void *userdata) {
   }
 }
 
-int leaveSpan(MD_SPANTYPE, void *, void *userdata) {
+int leaveSpan(MD_SPANTYPE type, void *, void *userdata) {
   auto &state = *static_cast<ParseState *>(userdata);
-  state.pop();
+  if (type == MD_SPAN_A || type == MD_SPAN_IMG ||
+      findKind(type, kSimpleSpans) != nullptr) {
+    state.pop();
+  }
   return 0;
 }
 
@@ -156,8 +170,8 @@ int textCallback(MD_TEXTTYPE type, const MD_CHAR *text, MD_SIZE size,
 
   switch (type) {
   case MD_TEXT_NORMAL:
-    if (state.stack.back()->kind == NodeKind::Image) {
-      state.stack.back()->text.append(text, size);
+    if (state.stack.back().kind == NodeKind::Image) {
+      state.stack.back().text.append(text, size);
     } else {
       state.appendText(text, size);
     }
@@ -167,7 +181,7 @@ int textCallback(MD_TEXTTYPE type, const MD_CHAR *text, MD_SIZE size,
   case MD_TEXT_BR: {
     Node br;
     br.kind = NodeKind::LineBreak;
-    state.stack.back()->children.push_back(std::move(br));
+    state.stack.back().children.push_back(std::move(br));
     break;
   }
   case MD_TEXT_SOFTBR:
@@ -177,7 +191,7 @@ int textCallback(MD_TEXTTYPE type, const MD_CHAR *text, MD_SIZE size,
     state.appendText(text, size);
     break;
   case MD_TEXT_CODE:
-    state.stack.back()->text.append(text, size);
+    state.stack.back().text.append(text, size);
     break;
   case MD_TEXT_LATEXMATH:
     state.appendText(text, size);
@@ -193,7 +207,6 @@ int textCallback(MD_TEXTTYPE type, const MD_CHAR *text, MD_SIZE size,
 
 std::expected<Node, BuildError> parseMarkdown(std::string_view text) {
   ParseState state;
-  state.stack.push_back(&state.root);
 
   MD_PARSER parser{};
   parser.flags = MD_FLAG_STRIKETHROUGH | MD_FLAG_TABLES;
@@ -211,7 +224,7 @@ std::expected<Node, BuildError> parseMarkdown(std::string_view text) {
     return std::unexpected(BuildError{"markdown parse failed"});
   }
 
-  return std::move(state.root);
+  return std::move(state.stack.back());
 }
 
 } // namespace prose

@@ -207,6 +207,28 @@ TEST_CASE("parseMarkdown ordered list") {
   REQUIRE(list.children.size() == 2);
 }
 
+TEST_CASE("parseMarkdown nested list") {
+  const auto result = s3g::prose::parseMarkdown("- a\n  - b");
+  REQUIRE(result.has_value());
+  REQUIRE(result->children.size() == 1);
+  REQUIRE(result->children[0].kind == s3g::prose::NodeKind::List);
+  REQUIRE(result->children[0].children.size() == 1);
+
+  const s3g::prose::Node &item = result->children[0].children[0];
+  CHECK(item.kind == s3g::prose::NodeKind::ListItem);
+  REQUIRE(item.children.size() == 2);
+  CHECK(item.children[0].kind == s3g::prose::NodeKind::Text);
+  CHECK(item.children[0].text == "a");
+
+  const s3g::prose::Node &sub = item.children[1];
+  CHECK(sub.kind == s3g::prose::NodeKind::List);
+  CHECK(sub.data == "ul");
+  REQUIRE(sub.children.size() == 1);
+  CHECK(sub.children[0].kind == s3g::prose::NodeKind::ListItem);
+  REQUIRE(sub.children[0].children.size() == 1);
+  CHECK(sub.children[0].children[0].text == "b");
+}
+
 TEST_CASE("parseMarkdown code block with language") {
   const auto result = s3g::prose::parseMarkdown("```cpp\ncode\n```");
   REQUIRE(result.has_value());
@@ -242,7 +264,8 @@ TEST_CASE("parseMarkdown thematic break") {
 }
 
 TEST_CASE("parseMarkdown table") {
-  const auto result = s3g::prose::parseMarkdown("| A | B |\n|---|---|\n| 1 | 2 |");
+  const auto result =
+      s3g::prose::parseMarkdown("| A | B |\n|---|---|\n| 1 | 2 |");
   REQUIRE(result.has_value());
   REQUIRE(result->children.size() == 1);
 
@@ -416,7 +439,8 @@ TEST_CASE("renderHtml blockquote") {
 
   child.children.push_back(std::move(text));
   node.children.push_back(std::move(child));
-  CHECK(s3g::prose::renderHtml(node) == "<blockquote>\n<p>q</p>\n</blockquote>\n");
+  CHECK(s3g::prose::renderHtml(node) ==
+        "<blockquote>\n<p>q</p>\n</blockquote>\n");
 }
 
 TEST_CASE("renderHtml unordered list") {
@@ -463,7 +487,8 @@ TEST_CASE("detectFormat .md") {
 }
 
 TEST_CASE("detectFormat .markdown") {
-  CHECK(s3g::prose::detectFormat("file.markdown") == s3g::prose::Format::Markdown);
+  CHECK(s3g::prose::detectFormat("file.markdown") ==
+        s3g::prose::Format::Markdown);
 }
 
 TEST_CASE("detectFormat .txt") {
@@ -528,14 +553,14 @@ std::string flatText(const s3g::prose::Node &node) {
 }
 
 TEST_CASE("headings flatten levels and inline markup") {
-  const auto result = s3g::prose::parseMarkdown("# Top\n\n## Sub *mixed* text\n");
+  const auto result =
+      s3g::prose::parseMarkdown("# Top\n\n## Sub *mixed* text\n");
   REQUIRE(result.has_value());
 
   std::vector<const s3g::prose::Node *> headings;
-  s3g::prose::visitNodes(*result, s3g::prose::NodeKind::Heading,
-                    [&](const s3g::prose::Node &node) {
-                      headings.push_back(&node);
-                    });
+  s3g::prose::visitNodes(
+      *result, s3g::prose::NodeKind::Heading,
+      [&](const s3g::prose::Node &node) { headings.push_back(&node); });
 
   REQUIRE(headings.size() == 2);
   CHECK(headings[0]->data == "1");
@@ -545,12 +570,14 @@ TEST_CASE("headings flatten levels and inline markup") {
 }
 
 TEST_CASE("images carry url and alt") {
-  const auto result = s3g::prose::parseMarkdown("Intro ![logo](img/logo.png) end");
+  const auto result =
+      s3g::prose::parseMarkdown("Intro ![logo](img/logo.png) end");
   REQUIRE(result.has_value());
 
   std::vector<const s3g::prose::Node *> images;
-  s3g::prose::visitNodes(*result, s3g::prose::NodeKind::Image,
-                    [&](const s3g::prose::Node &node) { images.push_back(&node); });
+  s3g::prose::visitNodes(
+      *result, s3g::prose::NodeKind::Image,
+      [&](const s3g::prose::Node &node) { images.push_back(&node); });
 
   REQUIRE(images.size() == 1);
   CHECK(images[0]->data == "img/logo.png");
@@ -562,8 +589,9 @@ TEST_CASE("code blocks carry language and code") {
   REQUIRE(result.has_value());
 
   std::vector<const s3g::prose::Node *> blocks;
-  s3g::prose::visitNodes(*result, s3g::prose::NodeKind::CodeBlock,
-                    [&](const s3g::prose::Node &node) { blocks.push_back(&node); });
+  s3g::prose::visitNodes(
+      *result, s3g::prose::NodeKind::CodeBlock,
+      [&](const s3g::prose::Node &node) { blocks.push_back(&node); });
 
   REQUIRE(blocks.size() == 1);
   CHECK(blocks[0]->data == "cpp");
@@ -576,10 +604,10 @@ TEST_CASE("documents without matches yield no nodes of a kind") {
 
   int visited = 0;
   s3g::prose::visitNodes(*result, s3g::prose::NodeKind::Heading,
-                    [&](const s3g::prose::Node &) { ++visited; });
+                         [&](const s3g::prose::Node &) { ++visited; });
   s3g::prose::visitNodes(*result, s3g::prose::NodeKind::Image,
-                    [&](const s3g::prose::Node &) { ++visited; });
+                         [&](const s3g::prose::Node &) { ++visited; });
   s3g::prose::visitNodes(*result, s3g::prose::NodeKind::CodeBlock,
-                    [&](const s3g::prose::Node &) { ++visited; });
+                         [&](const s3g::prose::Node &) { ++visited; });
   CHECK(visited == 0);
 }

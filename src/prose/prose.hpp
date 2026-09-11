@@ -4,11 +4,11 @@
 #pragma once
 
 #include "build_error.hpp"
-#include <deque>
 #include <expected>
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace s3g {
 namespace prose {
@@ -44,7 +44,7 @@ struct Node {
   NodeKind kind;
   std::string text;
   std::string data;
-  std::deque<Node> children;
+  std::vector<Node> children;
 };
 
 enum class Format {
