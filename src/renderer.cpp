@@ -69,17 +69,14 @@ buildElementFrame(const Element &element, tpl::Frame &out,
 
   if (element.from) {
     const std::filesystem::path prosePath = proseDirectory / *element.from;
-    const std::filesystem::path prosePathCanonical =
-        std::filesystem::weakly_canonical(prosePath);
-    const std::filesystem::path proseDirectoryCanonical =
+    const std::filesystem::path canonicalRoot =
         std::filesystem::weakly_canonical(proseDirectory);
-
-    const std::string proseDirStr = proseDirectoryCanonical.generic_string();
-    const std::string prosePathStr = prosePathCanonical.generic_string();
-    if (!prosePathStr.starts_with(proseDirStr) ||
-        (prosePathStr.size() > proseDirStr.size() &&
-         prosePathStr[proseDirStr.size()] !=
-             '/')) { // generic_string guarantees / even on Windows
+    const std::string rootText = canonicalRoot.generic_string();
+    const std::string pathText =
+        std::filesystem::weakly_canonical(prosePath).generic_string();
+    const bool staysInside =
+        pathText == rootText || pathText.starts_with(rootText + "/");
+    if (!staysInside) {
       return std::unexpected(BuildError{"prose path '" + *element.from +
                                         "' escapes --prose directory"});
     }
