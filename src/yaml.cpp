@@ -11,6 +11,7 @@
 #include <glaze/json/generic_fwd.hpp>
 #include <glaze/yaml.hpp>
 #include <optional>
+#include <ranges>
 #include <set>
 #include <string>
 #include <system_error>
@@ -187,12 +188,6 @@ bool convertListEntry(const glz::generic &node, ListEntry &out,
 /// @param out Element to fill in.
 /// @param error Set to a description of the problem on failure.
 /// @return true on success, false on failure.
-/// @brief Slot names the generator fills itself; configs may not use them.
-const std::set<std::string> &reservedSlotNames() {
-  static const std::set<std::string> names{"body", "navbar", "navLinks"};
-  return names;
-}
-
 bool convertElement(const glz::generic &node, Element &out, std::string &error);
 
 /// @brief Converts a YAML slots mapping into named element groups.
@@ -209,7 +204,9 @@ bool convertSlots(const glz::generic &node,
   }
   for (const std::pair<std::string, glz::generic> &entry :
        node.get<glz::generic::object_t>()) {
-    if (reservedSlotNames().contains(entry.first)) {
+    const bool reserved =
+        std::ranges::find(reservedSlots, entry.first) != reservedSlots.end();
+    if (reserved) {
       error = "slot name '" + entry.first + "' is reserved";
       return false;
     }

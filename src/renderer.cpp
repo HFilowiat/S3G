@@ -267,7 +267,7 @@ loadSnippets(const std::vector<std::filesystem::path> &htmlTemplates) {
   return set;
 }
 
-/// @brief Builds navbar and per-page frames without rendering or writing.
+/// @brief Builds per-page frames without rendering or writing.
 /// @param site Parsed site config.
 /// @param proseDirectory Directory prose files are resolved against.
 /// @return Frames on success, or the failure reason.
@@ -276,32 +276,36 @@ buildSiteFrames(const SiteConfig &site,
                 const std::filesystem::path &proseDirectory) {
   SiteFrames frames;
 
-  frames.navbar.snippet = "navbar";
-  for (const NavLink &link : site.nav) {
-    tpl::Frame linkFrame;
-    linkFrame.snippet = "link";
-    linkFrame.values["href"] = detail::escapeHtml(link.href);
-    linkFrame.values["text"] = detail::escapeHtml(link.text);
-    frames.navbar.slots["navLinks"].push_back(std::move(linkFrame));
-  }
-
   for (const Page &page : site.pages) {
     tpl::Frame pageFrame;
     pageFrame.snippet = "page";
     // Page-provided custom fields enter the scope chain first; the
     // generator-injected values below overwrite same-named fields when they
-    // produce their own version, so siteTitle always wins and jsonLd/
+    // produce their own version, so siteName always wins and jsonLd/
     // openGraph win only while their features are enabled.
     pageFrame.values = escapeValues(page.values);
-    pageFrame.values["siteTitle"] = detail::escapeHtml(site.title);
-    pageFrame.values["title"] = detail::escapeHtml(page.title);
-    pageFrame.values["date"] = detail::escapeHtml(page.date);
-    pageFrame.values["description"] = detail::escapeHtml(page.description);
+    pageFrame.values[std::string{injectedSiteName}] =
+        detail::escapeHtml(site.title);
+    pageFrame.values[std::string{injectedTitle}] =
+        detail::escapeHtml(page.title);
+    pageFrame.values[std::string{injectedDate}] = detail::escapeHtml(page.date);
+    pageFrame.values[std::string{injectedDescription}] =
+        detail::escapeHtml(page.description);
     if (site.jsonLd) {
-      pageFrame.values["jsonLd"] = detail::generateJsonLd(page, site);
+      pageFrame.values[std::string{injectedJsonLd}] =
+          detail::generateJsonLd(page, site);
     }
     if (site.openGraph) {
-      pageFrame.values["openGraph"] = detail::generateOpenGraph(page);
+      pageFrame.values[std::string{injectedOpenGraph}] =
+          detail::generateOpenGraph(page);
+    }
+    // Nav entries are native list items, rendered with {{#each nav}}.
+    for (const NavLink &link : site.nav) {
+      tpl::Frame linkFrame;
+      linkFrame.snippet = "link";
+      linkFrame.values["href"] = detail::escapeHtml(link.href);
+      linkFrame.values["text"] = detail::escapeHtml(link.text);
+      pageFrame.lists["nav"].push_back(std::move(linkFrame));
     }
     // Shared slots first, page slots overwrite per name: page definitions
     // win over site-wide ones, matching value precedence rules.
@@ -323,14 +327,11 @@ buildSiteFrames(const SiteConfig &site,
       }
     }
 
-    std::expected<void, BuildError> bodyResult =
-        appendSlotElements("body", page.elements, proseDirectory,
-                           "failed to build element frame for", pageFrame);
+    std::expected<void, BuildError> bodyResult = appendSlotElements(
+        std::string{reservedBodySlot}, page.elements, proseDirectory,
+        "failed to build element frame for", pageFrame);
     if (!bodyResult) {
       return std::unexpected(bodyResult.error());
-    }
-    if (!site.nav.empty()) {
-      pageFrame.slots["navbar"].push_back(frames.navbar);
     }
     frames.pages.push_back(std::move(pageFrame));
   }
@@ -350,17 +351,20 @@ std::string serializeSiteFrames(const SiteConfig &site,
         "page " + std::to_string(index) + " " + site.pages[index].path + "\n";
     serializeFrame(frames.pages[index], frames.pages[index].snippet, 1, out);
   }
-  serializeFrame(frames.navbar, "navbar", 0, out);
   return out;
 }
 
+namespace {
+
 /// @brief Validates page paths and renders every page against an existing
-/// frame tree, without touching the file system.
+/// frame tree, without touching the file system, recording every tag lookup
+/// for auditing.
 /// @param site Parsed site config.
 /// @param snippets Snippet set compiled by loadSnippets.
 /// @param frames Frame tree built by buildSiteFrames.
-/// @return Pages in SiteConfig order, or the failure reason.
-std::expected<std::vector<RenderedPage>, BuildError>
+/// @return Pages plus per-page resolution events in SiteConfig order, or the
+/// failure reason.
+std::expected<RenderResult, BuildError>
 renderSiteFromFrames(const SiteConfig &site,
                      const std::map<std::string, std::vector<tpl::Node>> &nodes,
                      const SiteFrames &frames) {
@@ -388,47 +392,37 @@ renderSiteFromFrames(const SiteConfig &site,
     return std::unexpected(BuildError{"unknown snippet 'page'"});
   }
 
-  std::vector<RenderedPage> pages;
-  pages.reserve(site.pages.size());
+  RenderResult result;
+  result.pages.reserve(site.pages.size());
+  result.events.reserve(site.pages.size());
   for (size_t index = 0; index < site.pages.size(); ++index) {
     RenderedPage out;
     out.path = site.pages[index].path;
 
+    std::vector<tpl::ResolutionEvent> pageEvents;
     const std::expected<void, BuildError> renderResult = tpl::renderTemplate(
-        pageNodes->second, frames.pages[index], nodes, out.html);
+        pageNodes->second, frames.pages[index], nodes, out.html, &pageEvents);
     if (!renderResult) {
       return std::unexpected(wrapError(
           renderResult, "Failed to render page '" + out.path.string() + "'"));
     }
-    pages.push_back(std::move(out));
+    result.pages.push_back(std::move(out));
+    result.events.push_back(std::move(pageEvents));
   }
-  return pages;
+  return result;
 }
 
-std::expected<std::vector<RenderedPage>, BuildError>
-renderSite(const SiteConfig &site, const SnippetSet &snippets,
-           const SiteFrames &frames) {
+} // namespace
+
+std::expected<RenderResult, BuildError> renderSite(const SiteConfig &site,
+                                                   const SnippetSet &snippets,
+                                                   const SiteFrames &frames) {
   return renderSiteFromFrames(site, snippets.nodes, frames);
 }
 
-/// @brief Renders the whole site and writes it into outputDirectory, using
-/// a pre-built frame tree. Validation and rendering happen first so a failed
-/// build never leaves an output directory behind.
-/// @param site Parsed site config.
-/// @param snippets Snippet set compiled by loadSnippets.
-/// @param outputDirectory Destination directory for rendered pages.
-/// @param frames Frame tree built by buildSiteFrames.
-/// @return void on success, or the failure reason.
 std::expected<void, BuildError>
-generateSite(const SiteConfig &site, const SnippetSet &snippets,
-             const std::filesystem::path &outputDirectory,
-             const SiteFrames &frames) {
-  const std::expected<std::vector<RenderedPage>, BuildError> pages =
-      renderSiteFromFrames(site, snippets.nodes, frames);
-  if (!pages) {
-    return std::unexpected(pages.error());
-  }
-
+writeRenderedPages(const std::vector<RenderedPage> &pages,
+                   const std::filesystem::path &outputDirectory) {
   std::error_code ec;
   std::filesystem::create_directories(outputDirectory, ec);
   if (ec) {
@@ -437,7 +431,7 @@ generateSite(const SiteConfig &site, const SnippetSet &snippets,
                                       ec.message()});
   }
 
-  for (const RenderedPage &page : *pages) {
+  for (const RenderedPage &page : pages) {
     const std::expected<void, BuildError> writeResult =
         writeFile(outputDirectory / page.path, page.html);
     if (!writeResult) {

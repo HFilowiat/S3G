@@ -387,156 +387,26 @@ void addMissing(std::vector<s3g::SoundnessWarning> &warnings,
                                       "in '" + pagePath + "'"});
 }
 
-/// @brief Collects the slot names the nodes of one snippet reference, used
-/// to recurse only into the child frames a snippet actually renders.
-void collectReferencedSlots(const std::vector<s3g::tpl::Node> &nodes,
-                            std::set<std::string> &out) {
-  for (const tpl::Node &node : nodes) {
-    if (node.kind == tpl::Node::Kind::Slot) {
-      out.insert(node.name);
-    }
-    if (!node.children.empty()) {
-      collectReferencedSlots(node.children, out);
-    }
-  }
-}
-
-/// @brief Cross-references one frame's snippet nodes against the
-/// runtime scope. Descending into {{#each}} pushes each item frame on the
-/// scope (matching the renderer); {{#when}} keeps the current scope; slots
-/// resolve against the innermost frame, exactly like template.cpp.
-/// @param frame Frame owning the nodes (supplies the snippet stem).
-/// @param nodes Nodes to check.
-/// @param snippets Compiled snippets.
-/// @param hasNamedEntry true when some list entry anywhere injects 'name'.
-/// @param scope Innermost-out scope chain (mirrors the renderer).
-/// @param pagePath Owning page path for attribution.
-/// @param warnings Missing-reference findings appended here.
-void checkFrameNodes(const s3g::tpl::Frame &frame,
-                     const std::vector<tpl::Node> &nodes,
-                     const SnippetSet &snippets, bool hasNamedEntry,
-                     tpl::Scope &scope, const std::string &pagePath,
-                     std::vector<SoundnessWarning> &warnings) {
-  for (const s3g::tpl::Node &node : nodes) {
-    switch (node.kind) {
-    case s3g::tpl::Node::Kind::Text:
-      break;
-
-    case s3g::tpl::Node::Kind::Value:
-      if (scope.lookupValue(node.name) == nullptr &&
-          !(node.name == "name" && hasNamedEntry)) {
-        addMissing(warnings, snippets, frame.snippet, node.byteOffset,
-                   node.name, false, pagePath);
-      }
-      break;
-
-    case s3g::tpl::Node::Kind::When: {
-      // Mirror the renderer: the branch renders when the value is truthy or
-      // the list is non-empty; only then do its children run and only then
-      // are their references checked. Assumes a falsy branch is a deliberate
-      // choice by the user, while an absent name is still a finding.
-      const std::string *value = scope.lookupValue(node.name);
-      const std::vector<tpl::Frame> *list = scope.lookupList(node.name);
-      if (value == nullptr && list == nullptr) {
-        addMissing(warnings, snippets, frame.snippet, node.byteOffset,
-                   node.name, false, pagePath);
-        break;
-      }
-      const bool shown = (value != nullptr && tpl::isTruthy(*value)) ||
-                         (list != nullptr && !list->empty());
-      if (shown) {
-        checkFrameNodes(frame, node.children, snippets, hasNamedEntry, scope,
-                        pagePath, warnings);
-      }
-      break;
-    }
-
-    case s3g::tpl::Node::Kind::Each: {
-      const std::vector<s3g::tpl::Frame> *list = scope.lookupList(node.name);
-      if (list == nullptr) {
-        addMissing(warnings, snippets, frame.snippet, node.byteOffset,
-                   node.name, false, pagePath);
-        break;
-      }
-      for (const s3g::tpl::Frame &item : *list) {
-        s3g::tpl::Scope itemScope = scope;
-        itemScope.stack.push_back(&item);
-        checkFrameNodes(frame, node.children, snippets, hasNamedEntry,
-                        itemScope, pagePath, warnings);
-      }
-      break;
-    }
-
-    case s3g::tpl::Node::Kind::Slot: {
-      const s3g::tpl::Frame &current = *scope.stack.back();
-      if (current.slots.find(node.name) == current.slots.end()) {
-        addMissing(warnings, snippets, frame.snippet, node.byteOffset,
-                   node.name, true, pagePath);
-      }
-      break;
-    }
-    }
-  }
-}
-
-/// @brief Validates one frame against its exact scope, then recurses into
-/// the child frames of every slot the snippet references.
-void checkFrame(const tpl::Frame &frame, const SnippetSet &snippets,
-                bool hasNamedEntry, tpl::Scope &scope,
-                const std::string &pagePath,
-                std::vector<SoundnessWarning> &warnings) {
-  const std::map<std::string, std::vector<tpl::Node>>::const_iterator found =
-      snippets.nodes.find(frame.snippet);
-  if (found == snippets.nodes.end()) {
-    // Unknown snippets are hard render errors reported at build time.
-    return;
-  }
-
-  checkFrameNodes(frame, found->second, snippets, hasNamedEntry, scope,
-                  pagePath, warnings);
-
-  std::set<std::string> referencedSlots;
-  collectReferencedSlots(found->second, referencedSlots);
-  for (const std::string &slotName : referencedSlots) {
-    const std::map<std::string, std::vector<tpl::Frame>>::const_iterator
-        foundSlot = frame.slots.find(slotName);
-    if (foundSlot == frame.slots.end()) {
-      continue;
-    }
-    for (const tpl::Frame &child : foundSlot->second) {
-      tpl::Scope childScope = scope;
-      childScope.stack.push_back(&child);
-      checkFrame(child, snippets, hasNamedEntry, childScope, pagePath,
-                 warnings);
-    }
-  }
-}
-
 } // namespace
 
-/// @brief Core soundness pass. Walks each page's exact frame tree.
-std::vector<SoundnessWarning>
-checkTemplateSoundnessImpl(const SiteConfig &site, const SnippetSet &snippets,
-                           const SiteFrames &frames) {
+/// @brief Core soundness pass. Missing references come from the renderer's own
+/// resolution log; unused provided values/slots stay a site-wide static scan
+/// of the config against the compiled snippets.
+std::vector<SoundnessWarning> checkTemplateSoundnessImpl(
+    const SiteConfig &site, const SnippetSet &snippets,
+    const std::vector<std::vector<tpl::ResolutionEvent>> &events) {
   TemplateReferences references;
   for (const auto &[name, nodes] : snippets.nodes) {
     references.collect(nodes, name);
   }
 
   ElementNames names;
-  names.provided.insert({"siteTitle", "title", "date", "description"});
-  if (site.jsonLd) {
-    names.provided.insert("jsonLd");
-  }
-  if (site.openGraph) {
-    names.provided.insert("openGraph");
-  }
-  names.provided.insert({"href", "text"});
+  const std::set<std::string> injected = generatorProvidedValues(site);
+  names.provided.insert(injected.begin(), injected.end());
 
-  names.providedSlots.insert("body");
+  names.providedSlots.insert(std::string{reservedBodySlot});
   if (!site.nav.empty()) {
-    names.providedSlots.insert("navbar");
-    names.providedSlots.insert("navLinks");
+    names.provided.insert("nav");
   }
   for (const auto &[slotName, slotElements] : site.slots) {
     names.providedSlots.insert(slotName);
@@ -570,12 +440,32 @@ checkTemplateSoundnessImpl(const SiteConfig &site, const SnippetSet &snippets,
 
   std::vector<SoundnessWarning> warnings;
 
-  for (size_t index = 0; index < frames.pages.size() && index < site.pages.size();
+  // Missing references: read from the renderer's own resolution log. Events
+  // are per-page and parallel to site.pages, so the "in '<page>'" hint and
+  // the finding order match the former scope walk exactly.
+  for (size_t index = 0; index < events.size() && index < site.pages.size();
        ++index) {
-    tpl::Scope scope;
-    scope.stack.push_back(&frames.pages[index]);
-    checkFrame(frames.pages[index], snippets, names.hasNamedEntry,
-               scope, site.pages[index].path, warnings);
+    const std::string &pagePath = site.pages[index].path;
+    std::set<std::pair<std::string, size_t>> seen;
+    for (const tpl::ResolutionEvent &event : events[index]) {
+      if (event.resolved) {
+        continue;
+      }
+      // 'name' lists may legitimately omit the entry name; the site-wide
+      // ElementNames scan decides whether any entry injects it.
+      if (event.kind == tpl::Node::Kind::Value && event.name == "name" &&
+          names.hasNamedEntry) {
+        continue;
+      }
+      // {{#each}} re-evaluates its subtree once per iteration, so the same
+      // tag reports one event per run; report each finding once per page.
+      const std::pair<std::string, size_t> key{event.snippet, event.byteOffset};
+      if (!seen.insert(key).second) {
+        continue;
+      }
+      addMissing(warnings, snippets, event.snippet, event.byteOffset,
+                 event.name, event.kind == tpl::Node::Kind::Slot, pagePath);
+    }
   }
 
   for (const std::string &name : names.provided) {
@@ -600,11 +490,10 @@ checkTemplateSoundnessImpl(const SiteConfig &site, const SnippetSet &snippets,
   return warnings;
 }
 
-/// @brief Cross-references names snippets read against the site. Missing
-/// references are resolved against each rendered frame's exact scope chain
-/// (same rules as the renderer), so findings carry the concrete snippet
-/// line:column plus the page where the reference fails; unused provided
-/// values stay a site-wide pass. Fails when the frame tree cannot be built.
+/// @brief Cross-references names snippets read against the site. The site is
+/// rendered once so the renderer records exactly which references it resolved
+/// and which failed; unused provided values stay a site-wide pass. Fails when
+/// the frame tree cannot be built or the render fails.
 std::expected<std::vector<SoundnessWarning>, BuildError>
 checkTemplateSoundness(const SiteConfig &site, const SnippetSet &snippets,
                        const std::filesystem::path &proseDirectory) {
@@ -613,25 +502,30 @@ checkTemplateSoundness(const SiteConfig &site, const SnippetSet &snippets,
   if (!frames) {
     return std::unexpected(wrapError(frames, "soundness"));
   }
-  return checkTemplateSoundnessImpl(site, snippets, *frames);
+  const std::expected<RenderResult, BuildError> rendered =
+      renderSite(site, snippets, *frames);
+  if (!rendered) {
+    return std::unexpected(wrapError(rendered, "soundness"));
+  }
+  return checkTemplateSoundnessImpl(site, snippets, rendered->events);
 }
 
-AuditReport runAudit(const SiteConfig &site, const SnippetSet &snippets,
-                     const std::filesystem::path &proseDirectory,
-                     const SiteFrames &frames) {
+AuditReport
+runAudit(const SiteConfig &site, const SnippetSet &snippets,
+         const std::filesystem::path &proseDirectory,
+         const std::vector<std::vector<tpl::ResolutionEvent>> &events) {
   AuditReport report;
 
   const std::set<std::string> pagePaths = buildPagePaths(site);
   report.brokenLinks = checkInternalLinks(site, proseDirectory, pagePaths);
   report.metadataWarnings = checkMetadata(site);
-  report.soundnessWarnings =
-      checkTemplateSoundnessImpl(site, snippets, frames);
+  report.soundnessWarnings = checkTemplateSoundnessImpl(site, snippets, events);
 
   return report;
 }
 
-/// @brief Runs a full site audit, renders pages in memory and checks links,
-/// metadata, soundness and basic accessibility. Creates no files.
+/// @brief Runs a full site audit: renders pages in memory, then checks
+/// links, metadata, soundness and accessibility. Creates no files.
 /// @param site Parsed site config
 /// @param snippets Snippet set compiled by loadSnippets
 /// @param proseDirectory Directory that contains prose files
@@ -640,23 +534,23 @@ std::expected<DoctorReport, BuildError>
 runDoctor(const SiteConfig &site, const SnippetSet &snippets,
           const std::filesystem::path &proseDirectory) {
   // One frame build serves both rendering and the soundness pass, so prose
-  // is parsed exactly once.
+  // is parsed exactly once; the render itself records the resolution log.
   const std::expected<SiteFrames, BuildError> frames =
       buildSiteFrames(site, proseDirectory);
   if (!frames) {
     return std::unexpected(wrapError(frames, "render failed"));
   }
 
-  const std::expected<std::vector<RenderedPage>, BuildError> pages =
+  const std::expected<RenderResult, BuildError> rendered =
       renderSite(site, snippets, *frames);
-  if (!pages) {
-    return std::unexpected(wrapError(pages, "render failed"));
+  if (!rendered) {
+    return std::unexpected(wrapError(rendered, "render failed"));
   }
 
   DoctorReport report;
-  report.audit = runAudit(site, snippets, proseDirectory, *frames);
+  report.audit = runAudit(site, snippets, proseDirectory, rendered->events);
 
-  for (const RenderedPage &page : *pages) {
+  for (const RenderedPage &page : rendered->pages) {
     std::vector<DoctorIssue> issues =
         checkAccessibility(page.html, page.path.string());
     report.accessibilityIssues.insert(report.accessibilityIssues.end(),

@@ -2,13 +2,32 @@
 // Copyright (C) 2026 Fifrok
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace s3g {
+
+/// @brief Slot names the generator fills itself; user configs may not use
+/// them. Kept in one place so yaml validation and the soundness pass agree.
+inline constexpr std::string_view reservedBodySlot = "body";
+inline constexpr std::array<std::string_view, 1> reservedSlots{
+    reservedBodySlot};
+
+/// @brief Value names the generator injects into every page frame. Shared by
+/// the renderer (injection) and the soundness pass (what counts as provided)
+/// so auditing can't drift from injection.
+inline constexpr std::string_view injectedSiteName = "siteName";
+inline constexpr std::string_view injectedTitle = "title";
+inline constexpr std::string_view injectedDate = "date";
+inline constexpr std::string_view injectedDescription = "description";
+inline constexpr std::string_view injectedJsonLd = "jsonLd";
+inline constexpr std::string_view injectedOpenGraph = "openGraph";
 
 struct NavLink {
   std::string text;
@@ -47,6 +66,23 @@ struct SiteConfig {
   bool openGraph{false};
   std::map<std::string, std::vector<Element>> slots;
 };
+
+/// @brief Every value name the generator injects for a site, with
+/// jsonLd/openGraph present only while their feature flag is on.
+/// @param site Parsed site config.
+/// @return The injected value names.
+inline std::set<std::string> generatorProvidedValues(const SiteConfig &site) {
+  std::set<std::string> names{
+      std::string{injectedSiteName}, std::string{injectedTitle},
+      std::string{injectedDate}, std::string{injectedDescription}};
+  if (site.jsonLd) {
+    names.insert(std::string{injectedJsonLd});
+  }
+  if (site.openGraph) {
+    names.insert(std::string{injectedOpenGraph});
+  }
+  return names;
+}
 
 struct LinkCheckResult {
   std::string sourcePage;

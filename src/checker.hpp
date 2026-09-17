@@ -33,36 +33,37 @@ checkInternalLinks(const s3g::SiteConfig &site,
                    const std::filesystem::path &proseDirectory,
                    const std::set<std::string> &pagePaths);
 
-/// @brief Cross-references names snippets read using the name every
-/// rendered frame's scope provides. Missing references are resolved
-/// against the exact scope chain (same rules as the renderer), so findings
-/// carry snippet line:column plus the page where the reference
-/// fails; unused provided values stay a site-wide pass (a value can satisfy
-/// an ancestor scope).
+/// @brief Cross-references names snippets read against the site. Missing
+/// references are read from the renderer's own resolution log recorded during
+/// the render this call performs, so findings carry snippet line:column plus
+/// the page where the reference fails; unused provided values stay a
+/// site-wide pass (a value can satisfy an ancestor scope).
 /// @param site Parsed site config.
 /// @param snippets Snippet set compiled by loadSnippets.
 /// @param proseDirectory Directory `from` paths are resolved against.
-/// @return Missing-reference findings first (with coordinates), then
-///         unused-value findings, both alphabetically, or the failure reason
-///         when the frame tree cannot be built.
+/// @return Missing-reference findings first, in render order and with
+///         coordinates, then unused-value findings alphabetically, or the
+///         failure reason when the frame tree cannot be built or the render
+///         fails.
 std::expected<std::vector<s3g::SoundnessWarning>, s3g::BuildError>
 checkTemplateSoundness(const s3g::SiteConfig &site,
                        const s3g::SnippetSet &snippets,
                        const std::filesystem::path &proseDirectory);
 
 /// @brief Gathers every config/template finding in one pass: broken links,
-/// metadata warnings and template soundness. Cannot fail, individual checks
-/// skip unreadable inputs. The caller must build the frame tree once and
-/// supply it, so prose is read a single time.
+/// metadata warnings and template soundness. The caller must render the site
+/// once (renderSite) and supply the resolution events, so prose is read and
+/// tags resolved a single time. Cannot fail; individual checks skip unreadable
+/// inputs.
 /// @param site Parsed site config.
 /// @param snippets Snippet set compiled by loadSnippets.
 /// @param proseDirectory Directory prose files are resolved against.
-/// @param frames Pre-built frame tree to reuse.
+/// @param events Per-page resolution log recorded by renderSite.
 /// @return The combined findings.
-s3g::AuditReport runAudit(const s3g::SiteConfig &site,
-                          const s3g::SnippetSet &snippets,
-                          const std::filesystem::path &proseDirectory,
-                          const s3g::SiteFrames &frames);
+s3g::AuditReport
+runAudit(const s3g::SiteConfig &site, const s3g::SnippetSet &snippets,
+         const std::filesystem::path &proseDirectory,
+         const std::vector<std::vector<tpl::ResolutionEvent>> &events);
 
 /// @brief Runs a full site audit: renders pages in memory, then checks
 /// links, metadata, soundness and accessibility.

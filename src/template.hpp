@@ -20,8 +20,7 @@ struct Frame {
   std::map<std::string, std::vector<Frame>> slots;
 };
 
-/// @brief Scope chain for value and list lookup, shared by the renderer and
-/// template soundness so both resolve scopes identically.
+/// @brief Scope chain for value and list lookup, internal to the renderer.
 struct Scope {
   std::vector<const Frame *> stack;
 
@@ -45,14 +44,25 @@ struct Node {
   size_t byteOffset = 0; // Byte offset of "{{" for tag nodes
 };
 
+/// @brief One tag lookup performed by the renderer while rendering. This
+/// replaced a second walk I was doing before
+struct ResolutionEvent {
+  Node::Kind kind;     ///< Tag kind that performed the lookup.
+  std::string snippet; ///< Snippet stem owning the tag.
+  size_t byteOffset{}; ///< Byte offset of "{{" in that snippet.
+  std::string name;    ///< Value/list/slot name looked up.
+  bool resolved{};     ///< Whether the lookup produced a usable value.
+};
+
 /// @brief Converts a byte offset to line and column
 /// @param text Source text
 /// @param offset Byte offset into text
 /// @return {line, column}
 std::pair<size_t, size_t> offsetToLineCol(std::string_view text, size_t offset);
 
-/// @brief Decides whether a value satisfies {{#when}}, to shared by the
-/// renderer and template soundness
+/// @brief Decides whether a value satisfies {{#when}}. Rendering only;
+/// the soundness pass consumes ResolutionEvents instead if no value is
+/// involved.
 /// @param value Value to test.
 /// @return false for "", "false" and "0", true otherwise.
 bool isTruthy(std::string_view value);
@@ -68,11 +78,14 @@ parseTemplate(std::string_view text);
 /// @param frame Context frame (values, lists, slots).
 /// @param snippets Compiled snippets keyed by name, for slotted frames.
 /// @param out Rendered output appended here.
+/// @param events When not null, every tag lookup is recorded here in render
+/// order.
 /// @return void on success, or a structured BuildError.
 std::expected<void, BuildError>
 renderTemplate(const std::vector<Node> &nodes, const Frame &frame,
                const std::map<std::string, std::vector<Node>> &snippets,
-               std::string &out);
+               std::string &out,
+               std::vector<ResolutionEvent> *events = nullptr);
 
 } // namespace tpl
 } // namespace s3g

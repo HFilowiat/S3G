@@ -167,7 +167,7 @@ int runDumpTree(const CliOptions &options, const LoadedInput &input) {
   const std::expected<SiteFrames, BuildError> frames =
       buildSiteFrames(input.site, options.proseDir);
   if (!frames) {
-    return fail(frames.error());
+    return fail(wrapError(frames, "render failed").error());
   }
   std::print("{}", serializeSiteFrames(input.site, *frames));
   return EXIT_SUCCESS;
@@ -261,17 +261,23 @@ int runGenerate(const CliOptions &options, const LoadedInput &input) {
   const std::expected<SiteFrames, BuildError> frames =
       buildSiteFrames(input.site, options.proseDir);
   if (!frames) {
-    return fail(frames.error());
+    return fail(wrapError(frames, "render failed").error());
+  }
+
+  const std::expected<RenderResult, BuildError> rendered =
+      renderSite(input.site, *snippets, *frames);
+  if (!rendered) {
+    return fail(wrapError(rendered, "render failed").error());
   }
 
   const std::expected<void, BuildError> generated =
-      generateSite(input.site, *snippets, options.output, *frames);
+      writeRenderedPages(rendered->pages, options.output);
   if (!generated) {
     return fail(generated.error());
   }
 
   const AuditReport audit =
-      runAudit(input.site, *snippets, options.proseDir, *frames);
+      runAudit(input.site, *snippets, options.proseDir, rendered->events);
 
   if (!audit.brokenLinks.empty()) {
     for (const LinkCheckResult &link : audit.brokenLinks) {

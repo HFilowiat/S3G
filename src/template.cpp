@@ -192,11 +192,15 @@ frameNodes(const Frame &frame,
 /// @param nodes Nodes to render.
 /// @param scope Current scope chain (innermost frame on top).
 /// @param snippets Compiled snippets keyed by name.
+/// @param snippet Snippet stem whose nodes are being rendered, used for
+/// resolution event attribution.
+/// @param events Optional resolution log; records every tag lookup.
 /// @param out Rendered output appended here.
 /// @return void on success, or a failure reason.
 std::expected<void, BuildError>
 renderNodes(const std::vector<Node> &nodes, const Scope &scope,
             const std::map<std::string, std::vector<Node>> &snippets,
+            std::string_view snippet, std::vector<ResolutionEvent> *events,
             std::string &out) {
   for (const Node &node : nodes) {
 
@@ -208,6 +212,10 @@ renderNodes(const std::vector<Node> &nodes, const Scope &scope,
 
     case Node::Kind::Value: {
       const std::string *value = scope.lookupValue(node.name);
+      if (events != nullptr) {
+        events->emplace_back(Node::Kind::Value, std::string{snippet},
+                             node.byteOffset, node.name, value != nullptr);
+      }
       if (value != nullptr) {
         out += *value;
       }
@@ -217,6 +225,11 @@ renderNodes(const std::vector<Node> &nodes, const Scope &scope,
     case Node::Kind::Slot: {
       const Frame &current = *scope.stack.back();
       const auto found = current.slots.find(node.name);
+      if (events != nullptr) {
+        events->emplace_back(Node::Kind::Slot, std::string{snippet},
+                             node.byteOffset, node.name,
+                             found != current.slots.end());
+      }
       if (found == current.slots.end()) {
         break;
       }
@@ -229,8 +242,8 @@ renderNodes(const std::vector<Node> &nodes, const Scope &scope,
         const std::vector<Node> &childTree = *childNodes.value();
         Scope childScope = scope;
         childScope.stack.push_back(&child);
-        const std::expected<void, BuildError> result =
-            renderNodes(childTree, childScope, snippets, out);
+        const std::expected<void, BuildError> result = renderNodes(
+            childTree, childScope, snippets, child.snippet, events, out);
         if (!result) {
           return result;
         }
@@ -240,14 +253,20 @@ renderNodes(const std::vector<Node> &nodes, const Scope &scope,
 
     case Node::Kind::When: {
       const std::string *value = scope.lookupValue(node.name);
+      const std::vector<Frame> *list = nullptr;
       bool show = value != nullptr && isTruthy(*value);
       if (!show) {
-        const std::vector<Frame> *list = scope.lookupList(node.name);
+        list = scope.lookupList(node.name);
         show = list != nullptr && !list->empty();
+      }
+      if (events != nullptr) {
+        events->emplace_back(Node::Kind::When, std::string{snippet},
+                             node.byteOffset, node.name,
+                             value != nullptr || list != nullptr);
       }
       if (show) {
         const std::expected<void, BuildError> result =
-            renderNodes(node.children, scope, snippets, out);
+            renderNodes(node.children, scope, snippets, snippet, events, out);
         if (!result) {
           return result;
         }
@@ -257,14 +276,18 @@ renderNodes(const std::vector<Node> &nodes, const Scope &scope,
 
     case Node::Kind::Each: {
       const std::vector<Frame> *list = scope.lookupList(node.name);
+      if (events != nullptr) {
+        events->emplace_back(Node::Kind::Each, std::string{snippet},
+                             node.byteOffset, node.name, list != nullptr);
+      }
       if (list == nullptr) {
         break;
       }
       for (const Frame &item : *list) {
         Scope itemScope = scope;
         itemScope.stack.push_back(&item);
-        const std::expected<void, BuildError> result =
-            renderNodes(node.children, itemScope, snippets, out);
+        const std::expected<void, BuildError> result = renderNodes(
+            node.children, itemScope, snippets, snippet, events, out);
         if (!result) {
           return result;
         }
@@ -336,11 +359,11 @@ parseTemplate(std::string_view text) {
 std::expected<void, BuildError>
 renderTemplate(const std::vector<Node> &nodes, const Frame &frame,
                const std::map<std::string, std::vector<Node>> &snippets,
-               std::string &out) {
+               std::string &out, std::vector<ResolutionEvent> *events) {
   Scope scope;
   scope.stack.push_back(&frame);
 
-  return renderNodes(nodes, scope, snippets, out);
+  return renderNodes(nodes, scope, snippets, frame.snippet, events, out);
 }
 
 } // namespace tpl

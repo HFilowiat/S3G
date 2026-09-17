@@ -117,26 +117,6 @@ pages:
       body:
         - snippet: a
 )");
-  expectRejected("reserved slot name navbar", R"(title: x
-slots:
-  navbar:
-    - snippet: a
-pages:
-  - path: i.html
-    title: t
-    elements:
-      - snippet: a
-)");
-  expectRejected("reserved slot name navLinks", R"(title: x
-pages:
-  - path: i.html
-    title: t
-    elements:
-      - snippet: a
-        slots:
-          navLinks:
-            - snippet: b
-)");
   expectRejected("slots not a mapping", R"(title: x
 pages:
   - path: i.html

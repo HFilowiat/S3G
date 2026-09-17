@@ -26,9 +26,15 @@ struct RenderedPage {
   std::string html;           ///< Rendered page contents.
 };
 
-/// @brief Frame tree for one render pass: navbar plus one frame per page.
+/// @brief One render pass: rendered pages plus the per-page resolution log.
+struct RenderResult {
+  std::vector<RenderedPage> pages; ///< In SiteConfig order.
+  std::vector<std::vector<tpl::ResolutionEvent>>
+      events; ///< Parallel to pages; one event per tag lookup.
+};
+
+/// @brief Frame tree for one render pass: one frame per page.
 struct SiteFrames {
-  tpl::Frame navbar; ///< Template for the reserved navbar shell slot.
   std::vector<tpl::Frame> pages; ///< Parallel to SiteConfig::pages order.
 };
 
@@ -40,29 +46,26 @@ std::expected<SnippetSet, BuildError>
 loadSnippets(const std::vector<std::filesystem::path> &htmlTemplates);
 
 /// @brief Validates page paths and renders every page in memory using a
-/// pre-built frame tree.
+/// pre-built frame tree, recording each tag lookup for auditing.
 /// @param site Parsed site config.
 /// @param snippets Snippet set compiled by loadSnippets.
 /// @param frames Frame tree built by buildSiteFrames.
-/// @return Pages in SiteConfig order, or the failure reason.
-std::expected<std::vector<RenderedPage>, BuildError>
-renderSite(const SiteConfig &site, const SnippetSet &snippets,
-           const SiteFrames &frames);
+/// @return Pages in SiteConfig order plus their resolution events, or the
+/// failure reason.
+std::expected<RenderResult, BuildError> renderSite(const SiteConfig &site,
+                                                   const SnippetSet &snippets,
+                                                   const SiteFrames &frames);
 
-/// @brief Renders the whole site into outputDirectory using a pre-built
-/// frame tree. Validation and rendering happen first so a failed build never
-/// leaves an output directory behind.
-/// @param site Parsed site config.
-/// @param snippets Snippet set compiled by loadSnippets.
-/// @param outputDirectory Destination directory for rendered pages.
-/// @param frames Frame tree built by buildSiteFrames.
+/// @brief Atomically writes already-rendered pages into outputDirectory,
+/// creating parent directories. Failed writes leave no partial page.
+/// @param pages Rendered pages from renderSite.
+/// @param outputDirectory Destination directory.
 /// @return void on success, or the failure reason.
 std::expected<void, BuildError>
-generateSite(const SiteConfig &site, const SnippetSet &snippets,
-             const std::filesystem::path &outputDirectory,
-             const SiteFrames &frames);
+writeRenderedPages(const std::vector<RenderedPage> &pages,
+                   const std::filesystem::path &outputDirectory);
 
-/// @brief Builds navbar and per-page frames without rendering or writing.
+/// @brief Builds per-page frames without rendering or writing.
 /// @param site Parsed site config.
 /// @param proseDirectory Directory prose files are resolved against.
 /// @return Frames on success, or the failure reason.

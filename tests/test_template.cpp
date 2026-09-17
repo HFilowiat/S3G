@@ -68,6 +68,93 @@ s3g::tpl::Frame frameWith(std::string name) {
 
 } // namespace
 
+TEST_CASE("renderTemplate records resolution events") {
+  const std::expected<std::map<std::string, std::vector<s3g::tpl::Node>>,
+                      s3g::BuildError>
+      snippets = compile({{"page",
+                           "{{a}}{{ghost}}{{slot body}}"
+                           "{{#when flag}}x{{/when}}"
+                           "{{#each rows}}{{label}}{{/each}}"},
+                          {"card", "<div>{{label}}</div>"}});
+  REQUIRE(snippets.has_value());
+
+  s3g::tpl::Frame frame = frameWith("page");
+  frame.values["a"] = "A";
+  frame.values["flag"] = ""; // falsy -> when body must not render
+  s3g::tpl::Frame item;
+  item.values["label"] = "R";
+  frame.lists["rows"].push_back(item);
+  s3g::tpl::Frame card;
+  card.snippet = "card"; // unresolved label inside the slot child
+  frame.slots["body"].push_back(card);
+
+  std::vector<s3g::tpl::ResolutionEvent> events;
+  std::string out;
+  const std::expected<void, s3g::BuildError> result = s3g::tpl::renderTemplate(
+      snippets->at("page"), frame, *snippets, out, &events);
+  REQUIRE(result);
+  REQUIRE(events.size() == 7);
+
+  CHECK(events[0].kind == s3g::tpl::Node::Kind::Value);
+  CHECK(events[0].name == "a");
+  CHECK(events[0].resolved);
+  CHECK(events[0].snippet == "page");
+  CHECK(events[0].byteOffset == 0);
+
+  CHECK(events[1].name == "ghost");
+  CHECK_FALSE(events[1].resolved);
+  CHECK(events[1].byteOffset == 5);
+
+  CHECK(events[2].kind == s3g::tpl::Node::Kind::Slot);
+  CHECK(events[2].name == "body");
+  CHECK(events[2].resolved);
+  CHECK(events[2].snippet == "page");
+
+  CHECK(events[3].kind == s3g::tpl::Node::Kind::Value);
+  CHECK(events[3].name == "label");
+  CHECK_FALSE(events[3].resolved);
+  CHECK(events[3].snippet == "card"); // attribution follows the child frame
+
+  CHECK(events[4].kind == s3g::tpl::Node::Kind::When);
+  CHECK(events[4].name == "flag");
+  CHECK(events[4].resolved); // provided-but-falsy counts as resolved
+  CHECK(events[4].snippet == "page");
+
+  CHECK(events[5].kind == s3g::tpl::Node::Kind::Each);
+  CHECK(events[5].name == "rows");
+  CHECK(events[5].resolved);
+  CHECK(events[5].snippet == "page");
+
+  CHECK(events[6].name == "label");
+  CHECK(events[6].resolved);
+  CHECK(events[6].snippet == "page"); // loop body is page.html's own nodes
+
+  // Falsy when produced no body events or output.
+  CHECK(out.find("x") == std::string::npos);
+  CHECK(out.find("R") != std::string::npos);
+}
+
+TEST_CASE("renderTemplate marks unresolved when and each") {
+  const std::expected<std::map<std::string, std::vector<s3g::tpl::Node>>,
+                      s3g::BuildError>
+      snippets = compile(
+          {{"t", "{{#when nope}}x{{/when}}{{#each missing}}y{{/each}}"}});
+  REQUIRE(snippets.has_value());
+
+  s3g::tpl::Frame frame = frameWith("t");
+  std::vector<s3g::tpl::ResolutionEvent> events;
+  std::string out;
+  const std::expected<void, s3g::BuildError> result =
+      s3g::tpl::renderTemplate(snippets->at("t"), frame, *snippets, out,
+                               &events);
+  REQUIRE(result);
+  REQUIRE(events.size() == 2);
+  CHECK(events[0].kind == s3g::tpl::Node::Kind::When);
+  CHECK_FALSE(events[0].resolved);
+  CHECK(events[1].kind == s3g::tpl::Node::Kind::Each);
+  CHECK_FALSE(events[1].resolved);
+}
+
 TEST_CASE("parseTemplate compiles text and value nodes") {
   const std::expected<std::vector<s3g::tpl::Node>, s3g::BuildError> parsed =
       s3g::tpl::parseTemplate("a{{b}}c");

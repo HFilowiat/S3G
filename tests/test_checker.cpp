@@ -398,7 +398,7 @@ TEST_CASE("checkTemplateSoundness accepts empty lists") {
   TestDir templatesDirectory;
   TestDir proseDir;
   writeTextFile(templatesDirectory.file("page.html"),
-                "{{siteTitle}}|{{title}}|{{date}}|{{description}}"
+                "{{siteName}}|{{title}}|{{date}}|{{description}}"
                 "{{slot body}}");
   writeTextFile(templatesDirectory.file("row.html"),
                 "{{ #each rows }}x{{ /each }}");
@@ -430,7 +430,7 @@ TEST_CASE("checkTemplateSoundness tracks custom page fields") {
   TestDir templatesDirectory;
   TestDir proseDir;
   writeTextFile(templatesDirectory.file("page.html"),
-                "{{siteTitle}}|{{title}}|{{date}}|{{description}}|{{byline}}"
+                "{{siteName}}|{{title}}|{{date}}|{{description}}|{{byline}}"
                 "{{slot body}}");
   writeTextFile(templatesDirectory.file("card.html"), "<div>{{name}}</div>");
 
@@ -469,7 +469,7 @@ TEST_CASE("checkTemplateSoundness warns on unused slot structure") {
   TestDir templatesDirectory;
   TestDir proseDir;
   writeTextFile(templatesDirectory.file("page.html"),
-                "{{siteTitle}}|{{title}}|{{date}}|{{description}}"
+                "{{siteName}}|{{title}}|{{date}}|{{description}}"
                 "{{slot body}}");
   writeTextFile(templatesDirectory.file("card.html"), "<div>{{name}}</div>");
 
@@ -511,7 +511,7 @@ TEST_CASE("checkTemplateSoundness accepts filled and unfilled slots") {
   TestDir templatesDirectory;
   TestDir proseDir;
   writeTextFile(templatesDirectory.file("page.html"),
-                "{{siteTitle}}|{{title}}|{{date}}|{{description}}"
+                "{{siteName}}|{{title}}|{{date}}|{{description}}"
                 "{{slot body}}{{slot banner}}");
   writeTextFile(templatesDirectory.file("card.html"), "<div>{{name}}</div>");
 
@@ -546,7 +546,7 @@ TEST_CASE("checkTemplateSoundness accepts filled and unfilled slots") {
 TEST_CASE("runAudit aggregates link, metadata and soundness findings") {
   TestDir templatesDirectory;
   writeTextFile(templatesDirectory.file("page.html"),
-                "{{siteTitle}}|{{title}}|{{date}}|{{description}}"
+                "{{siteName}}|{{title}}|{{date}}|{{description}}"
                 "{{slot body}}");
   writeTextFile(templatesDirectory.file("card.html"),
                 "<div>{{link}}{{ghostValue}}</div>");
@@ -576,7 +576,11 @@ TEST_CASE("runAudit aggregates link, metadata and soundness findings") {
   const std::expected<SiteFrames, BuildError> frames =
       buildSiteFrames(site, proseDir.path());
   REQUIRE(frames.has_value());
-  const AuditReport audit = runAudit(site, *snippets, proseDir.path(), *frames);
+  const std::expected<RenderResult, BuildError> rendered =
+      renderSite(site, *snippets, *frames);
+  REQUIRE(rendered.has_value());
+  const AuditReport audit =
+      runAudit(site, *snippets, proseDir.path(), rendered->events);
 
   REQUIRE(audit.brokenLinks.size() == 1);
   CHECK(audit.brokenLinks[0].sourcePage == "index.html");
@@ -611,16 +615,11 @@ TEST_CASE("runDoctor collects all issues") {
   TestDir templatesDir;
   writeTextFile(
       templatesDir.file("page.html"),
-      R"(<html><head><title>{{siteTitle}} - {{title}}</title></head><body>{{slot body}}</body></html>)");
-  writeTextFile(templatesDir.file("navbar.html"),
-                R"(<nav>{{slot navLinks}}</nav>)");
-  writeTextFile(templatesDir.file("link.html"),
-                R"(<a href="{{href}}">{{text}}</a>)");
+      R"(<html><head><title>{{siteName}} - {{title}}</title></head><body>{{slot body}}</body></html>)");
   writeTextFile(templatesDir.file("card.html"), R"(<div>{{link}}</div>)");
 
   std::vector<std::filesystem::path> templates = {
-      templatesDir.file("page.html"), templatesDir.file("navbar.html"),
-      templatesDir.file("link.html"), templatesDir.file("card.html")};
+      templatesDir.file("page.html"), templatesDir.file("card.html")};
 
   const auto snippets = loadSnippets(templates);
   REQUIRE(snippets.has_value());
@@ -649,14 +648,9 @@ TEST_CASE("runDoctor counts accessibility severities separately") {
   writeTextFile(
       templatesDir.file("page.html"),
       R"(<html lang="en"><head></head><body><a href="x"></a>{{slot body}}</body></html>)");
-  writeTextFile(templatesDir.file("navbar.html"),
-                R"(<nav>{{slot navLinks}}</nav>)");
-  writeTextFile(templatesDir.file("link.html"),
-                R"(<a href="{{href}}">{{text}}</a>)");
 
   const std::vector<std::filesystem::path> templates = {
-      templatesDir.file("page.html"), templatesDir.file("navbar.html"),
-      templatesDir.file("link.html")};
+      templatesDir.file("page.html")};
 
   const auto snippets = loadSnippets(templates);
   REQUIRE(snippets.has_value());
@@ -747,15 +741,9 @@ TEST_CASE("runDoctor audits without writing any files") {
   TestDir templatesDir;
   writeTextFile(
       templatesDir.file("page.html"),
-      R"(<html lang="en"><head><title>{{siteTitle}} - {{title}}</title></head><body>{{slot body}}</body></html>)");
-  writeTextFile(templatesDir.file("navbar.html"),
-                R"(<nav>{{slot navLinks}}</nav>)");
-  writeTextFile(templatesDir.file("link.html"),
-                R"(<a href="{{href}}">{{text}}</a>)");
+      R"(<html lang="en"><head><title>{{siteName}} - {{title}}</title></head><body>{{slot body}}</body></html>)");
 
-  const auto snippets = loadSnippets({templatesDir.file("page.html"),
-                                      templatesDir.file("navbar.html"),
-                                      templatesDir.file("link.html")});
+  const auto snippets = loadSnippets({templatesDir.file("page.html")});
   REQUIRE(snippets.has_value());
 
   TestDir workDir;
@@ -784,7 +772,7 @@ TEST_CASE("checkTemplateSoundness locates missing references") {
   TestDir templatesDirectory;
   TestDir proseDir;
   writeTextFile(templatesDirectory.file("page.html"),
-                "{{siteTitle}}|{{title}}|{{date}}|{{description}}"
+                "{{siteName}}|{{title}}|{{date}}|{{description}}"
                 "{{slot body}}");
   writeTextFile(templatesDirectory.file("card.html"), "<div>{{ titel }}</div>");
 
@@ -828,7 +816,7 @@ TEST_CASE("checkTemplateSoundness accepts fully wired lists") {
   TestDir templatesDirectory;
   TestDir proseDir;
   writeTextFile(templatesDirectory.file("page.html"),
-                "{{siteTitle}}|{{title}}|{{date}}|{{description}}"
+                "{{siteName}}|{{title}}|{{date}}|{{description}}"
                 "{{slot body}}");
   writeTextFile(templatesDirectory.file("row.html"),
                 "{{ #each rows }}{{ label }}{{ /each }}");
@@ -861,8 +849,9 @@ TEST_CASE("checkTemplateSoundness flags dead config values") {
   TestDir templatesDirectory;
   TestDir proseDir;
   writeTextFile(templatesDirectory.file("page.html"),
-                "{{siteTitle}}|{{title}}|{{date}}|{{description}}"
+                "{{siteName}}|{{title}}|{{date}}|{{description}}"
                 "{{slot body}}");
+  writeTextFile(templatesDirectory.file("hero.html"), "<div>hero</div>");
 
   SiteConfig site;
   site.title = "Site";
@@ -878,7 +867,8 @@ TEST_CASE("checkTemplateSoundness flags dead config values") {
   site.pages.push_back(page);
 
   const std::vector<std::filesystem::path> templates = {
-      templatesDirectory.file("page.html")};
+      templatesDirectory.file("page.html"),
+      templatesDirectory.file("hero.html")};
 
   const auto snippets = loadSnippets(templates);
   REQUIRE(snippets.has_value());
@@ -893,13 +883,68 @@ TEST_CASE("checkTemplateSoundness flags dead config values") {
   CHECK(warnings[0].line == 0);
 }
 
+TEST_CASE("checkTemplateSoundness accepts a used nav list and flags an unused one") {
+  {
+    TestDir templatesDirectory;
+    TestDir proseDir;
+    writeTextFile(templatesDirectory.file("page.html"),
+                  "{{siteName}}|{{title}}|{{date}}|{{description}}"
+                  "<nav>{{#each nav}}<a href=\"{{href}}\">{{text}}</a>"
+                  "{{/each}}</nav>{{slot body}}");
+
+    SiteConfig site;
+    site.title = "Site";
+    site.nav.push_back({"Home", "index.html"});
+
+    Page page;
+    page.path = "index.html";
+    page.title = "Home";
+    site.pages.push_back(page);
+
+    const auto snippets = loadSnippets({templatesDirectory.file("page.html")});
+    REQUIRE(snippets.has_value());
+
+    const std::vector<SoundnessWarning> warnings =
+        requireSoundness(site, *snippets, proseDir.path());
+
+    CHECK(warnings.empty());
+  }
+
+  {
+    TestDir templatesDirectory;
+    TestDir proseDir;
+    writeTextFile(templatesDirectory.file("page.html"),
+                  "{{siteName}}|{{title}}|{{date}}|{{description}}"
+                  "{{slot body}}");
+
+    SiteConfig site;
+    site.title = "Site";
+    site.nav.push_back({"Home", "index.html"});
+
+    Page page;
+    page.path = "index.html";
+    page.title = "Home";
+    site.pages.push_back(page);
+
+    const auto snippets = loadSnippets({templatesDirectory.file("page.html")});
+    REQUIRE(snippets.has_value());
+
+    const std::vector<SoundnessWarning> warnings =
+        requireSoundness(site, *snippets, proseDir.path());
+
+    REQUIRE(warnings.size() == 1);
+    CHECK_FALSE(warnings[0].missing);
+    CHECK(warnings[0].name == "nav");
+  }
+}
+
 TEST_CASE("checkTemplateSoundness sibling value does not satisfy sibling frame") {
   TestDir templatesDirectory;
   TestDir proseDir;
   // `via` is provided only on the second card; the first card must not see it
   // even though the old scope-insensitive pass would have.
   writeTextFile(templatesDirectory.file("page.html"),
-                "{{siteTitle}}|{{title}}|{{date}}|{{description}}"
+                "{{siteName}}|{{title}}|{{date}}|{{description}}"
                 "{{slot body}}{{slot banner}}");
   writeTextFile(templatesDirectory.file("card.html"), "<div>{{ via }}</div>");
 
@@ -946,7 +991,7 @@ TEST_CASE("checkTemplateSoundness ancestor value satisfies nested frame") {
   // The shell provides `accent`; the card nested inside its slot must resolve
   // it against the ancestor frame (exact scope chain), not report it missing.
   writeTextFile(templatesDirectory.file("page.html"),
-                "{{siteTitle}}|{{title}}|{{date}}|{{description}}"
+                "{{siteName}}|{{title}}|{{date}}|{{description}}"
                 "{{slot body}}");
   writeTextFile(templatesDirectory.file("shell.html"),
                 "<nav>{{ accent }}{{ slot content }}</nav>");
@@ -985,7 +1030,7 @@ TEST_CASE("checkTemplateSoundness checks references inside a truthy when") {
   // The when-branch renders (description is truthy) so the reference it
   // contains must be resolved; 'titel' is a typo and must be reported.
   writeTextFile(templatesDirectory.file("page.html"),
-                "{{siteTitle}}|{{title}}|{{date}}|{{description}}"
+                "{{siteName}}|{{title}}|{{date}}|{{description}}"
                 "{{slot body}}");
   writeTextFile(templatesDirectory.file("card.html"),
                 "<div>{{#when description}}<p>{{ titel }}</p>{{/when}}</div>");
@@ -1026,7 +1071,7 @@ TEST_CASE("checkTemplateSoundness accepts provided values in truthy when") {
   TestDir templatesDirectory;
   TestDir proseDir;
   writeTextFile(templatesDirectory.file("page.html"),
-                "{{siteTitle}}|{{title}}|{{date}}|{{description}}"
+                "{{siteName}}|{{title}}|{{date}}|{{description}}"
                 "{{slot body}}");
   writeTextFile(templatesDirectory.file("card.html"),
                 "<div>{{#when description}}<p>{{ description }}</p>"
@@ -1061,7 +1106,7 @@ TEST_CASE("checkTemplateSoundness ignores references inside a falsy when") {
   // 'description' is "" so the branch never renders; its contents are an
   // intentional dead zone and must not produce findings.
   writeTextFile(templatesDirectory.file("page.html"),
-                "{{siteTitle}}|{{title}}|{{date}}|{{description}}"
+                "{{siteName}}|{{title}}|{{date}}|{{description}}"
                 "{{slot body}}");
   writeTextFile(templatesDirectory.file("card.html"),
                 "<div>{{#when description}}<p>{{ titel }}</p>{{/when}}</div>");
@@ -1094,7 +1139,7 @@ TEST_CASE("checkTemplateSoundness checks when children only for non-empty lists"
   TestDir proseDir;
   // Rendered (list non-empty): children checked, so the typo is caught.
   writeTextFile(templatesDirectory.file("page.html"),
-                "{{siteTitle}}|{{title}}|{{date}}|{{description}}"
+                "{{siteName}}|{{title}}|{{date}}|{{description}}"
                 "{{slot body}}");
   writeTextFile(templatesDirectory.file("shell.html"),
                 "{{#when tags}}<p>{{ tag }}</p>{{/when}}");
@@ -1134,7 +1179,7 @@ TEST_CASE("checkTemplateSoundness skips when children for empty lists") {
   TestDir proseDir;
   // The when-list is empty so nothing renders; references stay unchecked.
   writeTextFile(templatesDirectory.file("page.html"),
-                "{{siteTitle}}|{{title}}|{{date}}|{{description}}"
+                "{{siteName}}|{{title}}|{{date}}|{{description}}"
                 "{{slot body}}");
   writeTextFile(templatesDirectory.file("shell.html"),
                 "{{#when tags}}<p>{{ tag }}</p>{{/when}}");
