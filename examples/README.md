@@ -12,4 +12,4 @@ s3g --doctor
 - `catalog`: collection entries, taxonomy tags, related entries, previous/next
   navigation, Atom feed, and sitemap.
 
-The test suite builds and audits both examples so they stay valid.
+The test suite builds and audits both examples to keep them valid.

@@ -6,5 +6,5 @@ It uses a flat navigation, a shared page layout, and Markdown prose for the
 main content. Use it as a starting point for internal docs, release notes, or
 small product handbooks.
 
-The whole site is described by `config.yaml`; there is no directory discovery
+The whole site is described by `config.yaml`. There is no directory discovery
 or front matter.

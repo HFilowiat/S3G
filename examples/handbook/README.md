@@ -1,6 +1,7 @@
 # Project Handbook example
 
-A flat, prose-heavy handbook with shared navigation and a reusable card snippet.
+A flat handbook with mostly prose content, shared navigation, and a reusable
+card snippet.
 
 Build it from this directory:
 

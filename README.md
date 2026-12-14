@@ -1,17 +1,20 @@
 # S3G
 
-S3G compiles explicit, structured content into static sites. It's built for small, curated sites where `config.yaml` is the source of truth.
+S3G compiles explicit, structured content into static sites. It targets small,
+curated sites where `config.yaml` is the source of truth.
 
-> Early development. The core workflow is usable, but config and template syntax may still change.
+> Pre-1.0: config and template syntax may change.
 
 ## Requirements
 
 - CMake 3.25+
 - Ninja
-- A C++23 compiler; Clang 18+ is tested (and the only one that will work with the current Cmake)
-- Linux is currently the only tested platform, macOS and Windows are untested
+- A C++23 compiler. Clang 18+ is tested.
+- Linux is the only tested platform. macOS and Windows are untested.
 
-Dependencies fetched at configure time with `FetchContent`; [glaze](https://github.com/stephenberry/glaze), [md4c](https://github.com/mity/md4c), [CLI11](https://github.com/CLIUtils/CLI11), [doctest](https://github.com/doctest/doctest)
+Dependencies are fetched at configure time with `FetchContent`:
+[glaze](https://github.com/stephenberry/glaze), [md4c](https://github.com/mity/md4c),
+[CLI11](https://github.com/CLIUtils/CLI11), [doctest](https://github.com/doctest/doctest).
 
 ## Build
 
@@ -24,9 +27,7 @@ cmake --build --preset release
 
 The binary is written to `build/release/s3g`.
 
-No release binaries are provided yet.
-
-The documentation can be built from the repository root with no flags:
+Build the docs from the repository root with no flags:
 
 ```bash
 build/release/s3g
@@ -52,11 +53,11 @@ For live reload while editing:
 s3g --serve
 ```
 
-Some examples are available, you can find them in `examples/`
+Examples live in `examples/`.
 
 ### Manual setup
 
-You first need some snippets before you can start putting your site together in `config.yaml`.
+Create snippets before `config.yaml`.
 
 Create `templates/page.html`:
 
@@ -87,7 +88,7 @@ Create `templates/paragraph.html`:
 <p>{{text}}</p>
 ```
 
-Once you are done making the snippets, you can create `config.yaml`:
+Create `config.yaml`:
 
 ```yaml
 title: My Site
@@ -103,7 +104,7 @@ pages:
         text: Built with S3G.
 ```
 
-When you are done with the above, you can build:
+Build:
 
 ```bash
 s3g
@@ -111,7 +112,7 @@ s3g
 
 This writes `site/index.html`.
 
-The defaults are:
+Defaults:
 
 ```text
 templates: ./templates
@@ -129,10 +130,10 @@ prose:     ./prose
 s3g --doctor
 ```
 
-This mode checks for:
+It checks:
 
 - broken links in navigation, element values, prose, rendered layouts, and static assets
-- missing descriptions, missing dates and invalid ISO dates
+- missing descriptions, missing dates, and invalid ISO dates
 - template values and slots referenced but never provided
 - values and slots provided but never referenced
 - orphan prose files not referenced by the config
@@ -141,24 +142,24 @@ This mode checks for:
 Findings are split by severity:
 
 - **Errors** make the generated output invalid and always fail the build. Broken
-  links, direct missing template values, missing `body` slots, invalid dates and
+  links, direct missing template values, missing `body` slots, invalid dates, and
   feed/sitemap validation failures are errors.
-- **Warnings** describe valid but lower-quality output: missing optional
-  metadata, unused custom values or slots, orphan prose, and malformed previous
-  manifests.
+- **Warnings** describe valid output with quality or maintenance issues:
+  missing optional metadata, unused custom values or slots, orphan prose, and
+  malformed previous manifests.
 
-Broken-link findings include hints. For example, a nested page using a raw
-`style.css` URL is told to use `{{rootPrefix}}style.css`, and a typo such as
-`abuot.html` suggests the nearest existing filename.
+Broken link findings include hints. A nested page using a raw `style.css` URL is
+told to use `{{rootPrefix}}style.css`. A typo such as `abuot.html` suggests the
+nearest existing filename.
 
 A normal build audits before writing. Errors, or warnings under `--strict`,
-stop the build without writing output.
+stop the build before output is written.
 
-`--doctor` exits non-zero on errors, or on warnings when `--strict` is passed.
+`--doctor` exits with a failure code on errors, or on warnings when `--strict` is passed.
 
 ## Inspecting the site graph
 
-Two read-only modes expose the graph used by the build:
+Two modes expose the graph without writing output:
 
 ```bash
 s3g --graph > graph.json
@@ -186,19 +187,20 @@ s3g --explain blog/hello.html
 
 Both modes read the config, build the graph, and exit without writing site output.
 
-## Current limitations
+## Limitations
 
-- Raw URLs written directly in templates are not rewritten. Use `{{rootPrefix}}` for static assets and nav `{{url}}` for navigation in shared layouts.
-- No front matter or directory-based collection discovery.
+- Raw URLs written directly in templates are not rewritten. Use `{{rootPrefix}}`
+  for static assets and nav `{{url}}` for navigation in shared layouts.
+- No front matter or collection discovery from directories.
 - No search, sidebar tree, heading anchors, syntax highlighting, or docs versioning.
 - No CSS/JS bundling, fingerprinting, minification, or image optimization.
 
-## Status and roadmap
+## Roadmap
 
-Current priorities:
+Next:
 
-- add search and a template-contract/schema layer
-- add input hashes for `--changed` and `--verify`
+- search and a template contract and schema layer
+- input hashes for `--changed` and `--verify`
 
 Later:
 

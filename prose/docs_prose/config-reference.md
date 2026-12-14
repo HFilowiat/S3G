@@ -1,4 +1,4 @@
-Site structure in S3G is meant to be defined mainly by the YAML config file.
+S3G defines site structure mainly through the YAML config file.
 
 ## Site metadata
 
@@ -18,7 +18,7 @@ dateFormat: "{day} {monthName} {year}"
 | `url` | No | Absolute site base URL. Required for feeds and sitemaps. Used for `{{siteUrl}}`, `{{canonicalUrl}}`, JSON-LD, and OpenGraph. |
 | `language` | No | Language tag, default `en`. Available as `{{language}}`. |
 | `author` | No | Default author. Used when a page or collection entry has no `author` of its own, and required for a feed. |
-| `description` | No | Site description. Used as the feed subtitle and in generated metadata; it is not injected as a page value. |
+| `description` | No | Site description. Used as the feed subtitle and in generated metadata. Not injected as a page value. |
 | `image` | No | Absolute `http`/`https` image URL. Used as the JSON-LD image and `og:image`. Must not be empty when present. |
 | `dateFormat` | No | Display format for `{{dateDisplay}}`. Default: `"{day} {monthName} {year}"`. |
 
@@ -36,7 +36,7 @@ dateFormat: "{day} {monthName} {year}"
 | `{weekdayName}` | Full English weekday, e.g. `Sunday` |
 | `{weekdayShort}` | Short English weekday, e.g. `Sun` |
 
-Unknown tokens fail config parsing. Literal braces are not supported; `{` always starts a token. Dates are plain calendar dates, so output does not depend on the machine locale or timezone.
+Unknown tokens fail config parsing. Literal braces are not supported because `{` always starts a token. Dates are plain calendar values, which keeps output independent of machine locale and timezone.
 
 `{{dateIso}}` always contains the raw `YYYY-MM-DD` date, regardless of `dateFormat`. `{{dateDisplay}}` is empty when a page has no date.
 
@@ -58,16 +58,16 @@ The generated structured data depends on the page kind:
 |-----------|-----------------|---------------------|
 | Standalone page | `WebPage` | `website` |
 | Collection entry | `BlogPosting` | `article` |
-| Taxonomy term (future) | `CollectionPage` | `website` |
-| Pagination (future) | `CollectionPage` | `website` |
+| Taxonomy term | `CollectionPage` | `website` |
+| Pagination | `CollectionPage` | `website` |
 
-`BlogPosting` includes the entry headline, description, `datePublished`/`dateModified`, author, publisher, canonical URL, language, tags as keywords, and the site image when configured. OpenGraph article output also adds `article:published_time`, `article:modified_time`, `article:author`, and one `article:tag` per tag. Field and tag order are fixed; tags are sorted by display name for metadata and by slug in the feed.
+`BlogPosting` includes the entry headline, description, `datePublished`/`dateModified`, author, publisher, canonical URL, language, tags as keywords, and the site image when configured. OpenGraph article output also adds `article:published_time`, `article:modified_time`, `article:author`, and one `article:tag` per tag. Field and tag order are fixed. Tags are sorted by display name for metadata and by slug in the feed.
 
 If you enable `jsonLd` or `openGraph`, make sure your snippets reference the corresponding `{{jsonLd}}` or `{{openGraph}}` placeholders somewhere. This is reported by `--doctor` as an enabled but unreferenced value (template soundness finding), with a hint naming the placeholder you need.
 
 ## Web outputs
 
-A feed and sitemap are enabled by adding their config block; there is no separate boolean flag.
+Add a config block to enable a feed or sitemap. There is no separate boolean flag.
 
 ```yaml
 url: https://example.com
@@ -88,7 +88,7 @@ Feed fields:
 |-------|----------|---------|-------------|
 | `path` | No | `feed.xml` | Relative output path ending in `.xml`. |
 | `limit` | No | `20` | Maximum number of entries. `0` means unlimited. |
-| `collections` | No | all collections | Non-empty list of collection names to include. Every name must exist. |
+| `collections` | No | all collections | List of collection names to include. Must not be empty. Every name must exist. |
 
 Sitemap fields:
 
@@ -101,19 +101,19 @@ Rules:
 - The site `url` must be an absolute `http` or `https` URL and must not contain a query or fragment.
 - Feed paths and sitemap paths must be relative, end in `.xml`, contain no `..`, and must not collide with a page path or with each other.
 - Unknown feed or sitemap keys fail parsing.
-- The feed contains only collection entries. Standalone pages and drafts are excluded; `--drafts` publishes drafts before feed selection.
+- The feed contains only collection entries. Standalone pages and drafts are excluded. `--drafts` publishes drafts before feed selection.
 - Entries are sorted by date descending, then slug, then path, and `limit` is applied after sorting. This order is independent of a collection's own `sort`.
-- Every selected entry needs a title, a valid ISO date, and a summary (falling back to `description`). These requirements are parse-time checks, so a feed cannot silently publish incomplete entries.
-- The feed requires a non-empty site `author` and at least one selected entry. The feed `updated` value is the newest entry date, not the build time.
+- Every selected entry needs a title, a valid ISO date, and a summary, falling back to `description`. S3G checks these requirements during parsing. A feed cannot silently publish incomplete entries.
+- The feed requires a site `author` value and at least one selected entry. The feed `updated` value is the newest entry date, not the build time.
 - The sitemap contains every published page, sorted by output path, with `<lastmod>` when the page has a date.
 
 Both files are deterministic and end with a newline. They are recorded in the output manifest along with rendered pages and copied static files.
 
 ## Output manifest and build flags
 
-After writing its outputs, a successful build writes `.s3g-manifest.json` at the output root. The manifest lists the sorted site-relative paths of every rendered page, the feed, the sitemap, and every copied static file.
+After writing its outputs, a successful build writes `.s3g-manifest.json` at the output root. The manifest lists the sorted paths, relative to the site, of every rendered page, the feed, the sitemap, and every copied static file.
 
-On the next build, S3G deletes files that the previous manifest recorded but the current build did not produce, then removes empty directories. Files that were never in the manifest are not touched. A malformed previous manifest is a warning and disables stale cleanup; it becomes a failure with `--strict`.
+On the next build, S3G deletes files that the previous manifest recorded but the current build did not produce, then removes empty directories. Files that were never in the manifest are not touched. A malformed previous manifest is a warning and disables stale cleanup. It becomes a failure with `--strict`.
 
 Errors make the output invalid and always fail the build. Warnings are quality or maintenance findings and only fail under `--strict`.
 
@@ -159,7 +159,7 @@ Navigation links are checked by `--doctor` like any other internal link.
 
 - `page` is required. It is the default layout for standalone pages and must contain `{{slot body}}`.
 
-Collection layouts are snippet names too, so every layout named by a collection or entry must exist. The collection's `bodySnippet` must also exist when an entry uses `from`.
+Collection layouts are snippet names. Every layout named by a collection or entry must exist. The collection's `bodySnippet` must also exist when an entry uses `from`.
 
 ## Pages
 
@@ -172,22 +172,22 @@ pages:
         title: Welcome
 ```
 
-Pages have a few fields you need to know about:
+Page fields:
 
 | Field | Required | Description |
 |-------|----------|-------------|
-| `path` | Yes | Output filename (e.g. `about.html`). Must be unique across the whole site, end in `.html` or `.htm`, and be relative without any `..` components. |
+| `path` | Yes | Output filename (e.g. `about.html`). Must be unique across the site, end in `.html` or `.htm`, and stay relative without `..` components. |
 | `title` | Yes | Page title, available as `{{title}}` in templates. |
 | `date` | No | ISO date string (`YYYY-MM-DD`). Available as `{{date}}`, `{{dateIso}}`, and `{{dateDisplay}}`. |
 | `description` | No | Page description. Used in JSON-LD and OpenGraph, available as `{{description}}` and as the fallback for `{{summary}}`. |
-| `elements` | Yes | List of elements that make up the page body, and must not be empty. |
-| `slots` | No | Page-level slots that override same-named shared slots. |
+| `elements` | Yes | Elements that make up the page body. Must not be empty. |
+| `slots` | No | Page slots that override shared slots with the same name. |
 
 Standalone pages render through the `page` snippet. Collection entries choose their layout with the collection's `layout` or the entry's own `layout`.
 
-Like elements, pages accept extra scalar keys. `author: Name` under a page makes `{{author}}` available to every element on that page. Non-scalar extras (maps, lists) are rejected during parsing.
+Like elements, pages accept extra scalar keys. `author: Name` under a page makes `{{author}}` available to every element on that page. Extra values that are not scalars (maps, lists) are rejected during parsing.
 
-Generated values always win over extra keys with the same name: `{{siteName}}` is the site title, `{{title}}` the page title, and so on. If you add an extra key that the generator also injects, the generated value is the one kept. The one exception is `summary` and `author`: an explicit value on a standalone page wins over the description and site-author fallbacks.
+Generated values win over extra keys with the same name. `{{siteName}}` is the site title and `{{title}}` the page title. An extra key that the generator also injects keeps the generated value. `summary` and `author` are the exception: an explicit value on a standalone page wins over the description and site author fallbacks.
 
 ## Generated page values
 
@@ -206,7 +206,7 @@ Every page, standalone or collection entry, receives these values:
 | `language` | Site `language`. |
 | `siteUrl` | Site `url`, normalized without a trailing slash. |
 | `canonicalUrl` | Site `url` joined with the page path. Empty when `url` is unset. |
-| `pageKind` | `standalone` or `collectionEntry`. Future taxonomy and pagination pages use `taxonomyTerm` and `pagination`. |
+| `pageKind` | `standalone`, `collectionEntry`, `taxonomyTerm`, or `pagination`. |
 | `slug` | Entry slug. Only present on collection entries. |
 | `collection` | Collection name. Only present on collection entries. |
 
@@ -235,7 +235,7 @@ collections:
       - slug: static-sites
         title: Static sites are underrated
         date: 2026-11-08
-        description: Why plain HTML still wins.
+        description: Why plain HTML wins.
         tags: [static-sites]
         from: posts/static-sites.md
         layout: post-wide
@@ -250,7 +250,7 @@ collections:
 | `bodySnippet` | Yes | Snippet used to render the entry's `from` prose. It normally contains `{{prose}}`. |
 | `permalink` | Yes | Output path pattern. Must contain `{slug}`, end in `.html` or `.htm`, and be relative without `..`. |
 | `sort` | No | `config`, `date-desc`, `date-asc`, or `title`. Default `config`. |
-| `entries` | Yes | Non-empty list of entries. |
+| `entries` | Yes | List of entries. Must not be empty. |
 
 Permalink placeholders are `{slug}`, `{collection}`, `{year}`, `{month}`, and `{day}`. Unknown placeholders fail parsing.
 
@@ -260,7 +260,7 @@ Collection names must be unique and must not collide with generated names such a
 
 | Key | Required | Description |
 |-----|----------|-------------|
-| `slug` | Yes unless `path` is set | URL-safe identifier; no `/`, `\`, or `..`. |
+| `slug` | Yes unless `path` is set | Identifier safe for URLs. Must not contain `/`, `\`, or `..`. |
 | `path` | No | Explicit output path. Overrides `permalink`. |
 | `title` | Yes | Entry title. |
 | `date` | Yes | Valid ISO `YYYY-MM-DD` date. |
@@ -276,12 +276,12 @@ Collection names must be unique and must not collide with generated names such a
 Rules:
 
 - `from` and `elements` are mutually exclusive, and exactly one is required.
-- Extra scalar keys become page values, matching `pages:` behavior. Non-scalar extras fail.
+- Extra scalar keys become page values, matching `pages:` behavior. Extra values that are not scalars fail.
 - Duplicate slugs within a collection fail.
 - Output paths must be unique across standalone pages and every collection.
-- A `path` is used as-is; otherwise `permalink` is expanded.
+- A `path` is used as-is. Otherwise `permalink` is expanded.
 - Sorting only affects collection lists. Page render order stays in config order.
-- Dates are never compared to the current date. A published entry with a future date is still published; only `draft: true` removes it.
+- S3G does not compare dates with the system date. A published entry with a future date is published. Only `draft: true` removes it.
 
 ### Date sorting
 
@@ -309,8 +309,8 @@ Item values:
 
 | Value | Meaning |
 |-------|---------|
-| `url` | Link relative to the page currently being rendered. |
-| `path` | Site-relative output path. |
+| `url` | Link relative to the page being rendered. |
+| `path` | Output path relative to the site. |
 | `title`, `slug`, `collection` | Identity. |
 | `date`, `dateIso`, `dateDisplay` | Date forms. |
 | `description`, `summary`, `author` | Metadata. |
@@ -320,7 +320,7 @@ Draft entries are absent from lists unless the build uses `--drafts`. Relative U
 
 ## Tags
 
-Tags are metadata in this phase. Each tag is normalized to a display name and a URL-safe slug:
+Tags are metadata. Each tag is normalized to a display name and a slug safe for URLs:
 
 1. Trim whitespace.
 2. Lowercase ASCII.
@@ -330,13 +330,13 @@ Tags are metadata in this phase. Each tag is normalized to a display name and a 
 
 A tag that normalizes to an empty string fails parsing. Duplicate slugs are removed, keeping the first display name.
 
-The current page's own tags are exposed as a `tags` list, so a post layout can render them:
+The page's own tags are exposed as a `tags` list. A post layout can render them:
 
 ```html
 {{#each tags}}<span class="tag">{{name}}</span>{{/each}}
 ```
 
-Tag pages and tag indexes are not generated yet. Link tag pages only after that taxonomy phase lands; until then, render tags as text or spans so `--doctor` does not report broken links.
+Tag `url` values point to the generated taxonomy term page when a taxonomy covers the entry's collection. S3G does not generate a tag index.
 
 ## Drafts
 
@@ -349,7 +349,7 @@ Tag pages and tag indexes are not generated yet. Link tag pages only after that 
   from: drafts/work-in-progress.md
 ```
 
-Draft entries are validated like any other entry, but they are not published and do not appear in collection lists, the feed, or the sitemap. Passing `--drafts` includes them everywhere. An entry that is the newest draft does not affect the feed's `updated` value unless it is published.
+Draft entries are validated like any other entry, but they are not published and do not appear in collection lists, the feed, or the sitemap. Passing `--drafts` includes them everywhere. A draft that is the newest entry does not affect the feed's `updated` value.
 
 ## Elements
 
@@ -369,11 +369,11 @@ Each element selects a snippet and provides its content:
 | `lists` | No | Named lists for `{{#each}}` loops. |
 | `from` | No | Path to an external prose file (`.md`) rendered into `{{prose}}`. Must be relative, must not contain `..`, and must stay inside the `--prose` directory. |
 
-Any extra scalar key (string, number, or boolean) on an element becomes a template variable. So if you write `title: Fast`, you get `{{title}}` inside your snippet. Non-scalar values are rejected during parsing.
+Any extra scalar key (string, number, or boolean) on an element becomes a template variable. `title: Fast` makes `{{title}}` available inside the snippet. Values that are not scalars are rejected during parsing.
 
 ## Slots
 
-Slots compose layouts. An element can fill another element's slots, a page can define shell slots, and the top level of the config can define slots shared by every page:
+Slots compose layouts. An element can fill another element's slots. A page can define shell slots. Slots at the config top level are shared by every page:
 
 ```yaml
 title: Site
@@ -397,7 +397,7 @@ pages:
               title: Fast
 ```
 
-Only `body` is reserved for the generator. It is where a page's `elements` (or a collection entry's body) land inside the layout. Navigation is a list now, not a slot, so `navbar` and `navLinks` are ordinary names and no longer have special meaning.
+Only `body` is reserved for the generator. It carries a page's `elements`, or a collection entry's body, into the layout. Navigation is a list named `nav`. `navbar` and `navLinks` are ordinary names.
 
 ## Lists
 
@@ -413,9 +413,9 @@ Lists are used with `{{#each}}` loops. You can define them under `lists` on an e
           text: Second feature
 ```
 
-Each entry has a `data` map; its keys become `{{key}}` values inside the loop. A list can also have an optional `name` field.
+Each entry has a `data` map. Its keys become `{{key}}` values inside the loop. A list can also have an optional `name` field.
 
-The generator adds `nav`, one list per collection, and a per-page `tags` list. `nav`, `tags`, `entries`, and `related` are reserved and cannot be used as collection names.
+The generator adds `nav`, one list per collection, and a `tags` list for each page. `nav`, `tags`, `entries`, and `related` are reserved and cannot be used as collection names.
 
 ## YAML reuse
 
@@ -428,4 +428,4 @@ The config is limited YAML, but anchors and aliases work:
   text: *tagline
 ```
 
-This is good for some repeated values, but not much else. See the [glaze YAML documentation](https://stephenberry.github.io/glaze/yaml/) for a list of parser limitations; it's not full YAML 1.2
+This works for repeated values, but not much else. See the [glaze YAML documentation](https://stephenberry.github.io/glaze/yaml/) for parser limitations. It is not full YAML 1.2.

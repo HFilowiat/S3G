@@ -1,8 +1,8 @@
 ## How snippets work
 
-Every `.html` file in your templates directory is a snippet. The filename (minus the extension) is the snippet name; so `hero.html` becomes `hero`.
+Every `.html` file in your templates directory is a snippet. The filename without its extension is the snippet name. `hero.html` becomes `hero`.
 
-Subdirectories work fine, but snippet names must be unique; `foo/card.html` and `bar/card.html` both become `card`, and duplicate names abort the build. The scanner goes 5 levels deep (mostly to avoid accidentally scanning your whole home directory if you pass the wrong path).
+Subdirectories work, but snippet names must be unique. `foo/card.html` and `bar/card.html` both become `card`, and duplicate names abort the build. The scanner stops at 5 levels to avoid scanning a whole home directory when given the wrong path.
 
 ## Variable substitution
 
@@ -17,7 +17,7 @@ There is no expression language: `{{name}}` looks up a value by name, and `{{#wh
 
 ## Conditionals
 
-`{{#when}}` is what I choose for optional fields, it only renders its contents when the value is true-ish (anything except an empty string, `"false"`, or `"0"`). A non-empty list defined under the same name counts as true-ish too. So YAML booleans behave the way you'd expect: `banner: false` keeps the block out of your output. You can use it to avoid empty tags in your output, e.g:
+`{{#when}}` renders its contents only when the value is truthy: any value except an empty string, `"false"`, or `"0"`. A non-empty list under the same name also counts as truthy. YAML booleans behave as expected: `banner: false` omits the block. Use it to avoid empty tags in output:
 
 ```html
 {{#when author}}
@@ -29,16 +29,16 @@ There is no expression language: `{{name}}` looks up a value by name, and `{{#wh
 
 Generated values that may be absent, such as `summary` and `author`, are only injected when they produce a non-empty value. That keeps these checks reliable.
 
-A block may contain at most one `{{else}}`. `{{else if}}` is not supported; nest another `{{#when}}` inside the else branch instead. Both branches are checked by the template soundness pass, even when only one is rendered for a particular page.
+A block may contain at most one `{{else}}`. `{{else if}}` is not supported. Nest another `{{#when}}` inside the else branch instead. Both branches are checked by the template soundness pass, even when only one renders for a particular page.
 
 ## Loops
 
 `{{#each key}}…{{/each}}` iterates over a list. There are two sources of lists:
 
-- lists declared under `lists` on an element;
-- lists the generator provides: `nav`, one list per collection, and the current page's `tags`.
+- lists declared under `lists` on an element
+- lists the generator provides: `nav`, one list per collection, and the page's `tags`
 
-Each entry's `data` map provides the variables for a user-defined loop. There's also an optional `name` field.
+Each entry's `data` map provides variables for a loop defined by the user. An entry can also have an optional `name` field.
 
 ```html
 <ul>
@@ -92,7 +92,7 @@ The matching snippet renders each filled slot where its marker stands:
 </section>
 ```
 
-An unfilled slot renders nothing, so a snippet can stay minimal and gain regions only when something fills them:
+An unfilled slot renders nothing. A snippet can stay minimal and gain regions only when something fills them:
 
 ```html
 <footer>
@@ -101,13 +101,13 @@ An unfilled slot renders nothing, so a snippet can stay minimal and gain regions
 </footer>
 ```
 
-Slots resolve on three tiers. Element slots belong to one element. Page-shell slots live under a page's `slots` key and overwrite same-named shared slots for that page. Top-level `slots` in the config are shared by every page; use them when a region needs default content everywhere.
+Slots resolve on three tiers. Element slots belong to one element. Page shell slots live under a page's `slots` key and overwrite shared slots with the same name for that page. `slots` at the config top level are shared by every page. Use them when a region needs default content everywhere.
 
-The name `body` is reserved for the generator and rejected in configs. It carries a page's elements, or a collection entry's body, into the selected layout. Navigation is no longer a slot, so `navbar` and `navLinks` are ordinary names. The tag prefix `slot ` is reserved too: a value named `slot` would collide with it.
+The name `body` is reserved for the generator and rejected in configs. It carries a page's elements, or a collection entry's body, into the selected layout. Navigation is a list named `nav`. `navbar` and `navLinks` are ordinary names. The tag prefix `slot ` is reserved too: a value named `slot` would collide with it.
 
 ## Layout selection
 
-Standalone pages use the `page` snippet. Collection entries use their collection's `layout`, or the entry's own `layout` override. Every layout must resolve to a snippet; a missing one fails the build with the page path and snippet name.
+Standalone pages use the `page` snippet. Collection entries use their collection's `layout`, or the entry's own `layout` override. Every layout must resolve to a snippet. A missing one fails the build with the page path and snippet name.
 
 ## Navigation
 
@@ -119,7 +119,7 @@ Navigation is a generated list named `nav`. Render it with `{{#each nav}}`:
 </nav>
 ```
 
-Each item has `text`, `href`, and `url`. `href` is the raw config target. `url` is the same target resolved relative to the page doing the rendering, so navigation works from nested pages. The `link` snippet and the `navbar` / `navLinks` slots no longer exist.
+Each item has `text`, `href`, and `url`. `href` is the raw config target. `url` resolves relative to the rendering page, which makes navigation work from nested pages. There is no `link` snippet or `navbar` / `navLinks` slot.
 
 ## Collection lists
 
@@ -136,9 +136,9 @@ Every collection is available as a list named after it on every page. For a coll
 {{/each}}
 ```
 
-Item values are `url`, `path`, `title`, `slug`, `collection`, `date`, `dateIso`, `dateDisplay`, `description`, `summary`, `author`, and the item's own `tags` list. `url` is resolved relative to the page doing the rendering, so the same list works on `index.html` and on pages in subdirectories.
+Item values are `url`, `path`, `title`, `slug`, `collection`, `date`, `dateIso`, `dateDisplay`, `description`, `summary`, `author`, and the item's own `tags` list. `url` resolves relative to the rendering page, which lets the same list work on `index.html` and on pages in subdirectories.
 
-The current page's tags are also available as a top-level `tags` list:
+The page's tags are also available as a `tags` list:
 
 ```html
 {{#each tags}}<span class="tag">{{name}}</span>{{/each}}
@@ -146,12 +146,12 @@ The current page's tags are also available as a top-level `tags` list:
 
 Tags carry `name`, `slug`, and `url`. `url` points to the generated taxonomy term page and is relative to the page doing the rendering.
 
-## Page-level values
+## Page values
 
 These are available in every page's layout:
 
-- `{{siteName}}` is the site title from the top-level `title` field
-- `{{title}}` is the current page's title
+- `{{siteName}}` is the site title from the config `title` field
+- `{{title}}` is the page's title
 - `{{date}}` and `{{dateIso}}` are the raw page date
 - `{{dateDisplay}}` is the page date formatted with the site's `dateFormat`
 - `{{description}}` is the page description
@@ -159,9 +159,9 @@ These are available in every page's layout:
 - `{{author}}` is the page or entry author, falling back to the site author
 - `{{language}}` is the site language
 - `{{siteUrl}}` is the normalized site URL
-- `{{rootPrefix}}` is the relative path from the current page back to the output root, such as `""`, `"../"`, or `"../../"`; use it for static assets
+- `{{rootPrefix}}` is the relative path from the page back to the output root, such as `""`, `"../"`, or `"../../"`. Use it for static assets
 - `{{canonicalUrl}}` is the site URL joined with the page path
-- `{{pageKind}}` is `standalone` or `collectionEntry` (future taxonomy and pagination pages use `taxonomyTerm` and `pagination`)
+- `{{pageKind}}` is `standalone`, `collectionEntry`, `taxonomyTerm`, or `pagination`
 - `{{slug}}` and `{{collection}}` are present on collection entries
 - `{{jsonLd}}` and `{{openGraph}}` are present while those features are enabled
 
@@ -176,13 +176,13 @@ These are available in every page's layout:
   from: my-article.md
 ```
 
-The content gets parsed into an AST (abstract syntax tree) and rendered to HTML, which then gets pasted into `{{prose}}`.
+S3G parses the content into an AST (abstract syntax tree) and renders it to HTML for `{{prose}}`.
 
 ## Scope chain
 
-When S3G renders a template, it builds a scope chain (a stack of frames where each frame holds the values, lists, and slot children from one element.) The innermost frame (that is the current element) is on top.
+S3G builds a scope chain for each template. Each frame holds values, lists, and slot children from one element. The innermost frame, the current element, sits on top.
 
-When you use `{{someValue}}`, it's looked up starting from the current element and going up the stack until it finds it. This means a child element inherits all values from its ancestors.
+`{{someValue}}` resolves from the current element up the stack. Child elements inherit ancestor values.
 
 ### Example
 
@@ -200,12 +200,12 @@ pages:
               title: Fast
 ```
 
-When rendering `{{title}}` in the `card` snippet the scope chain would behave as common sense dictates and never reach for the value of `title` in the `section` card, or the `Page` card. But the `card` in this example doesn't have `author`, so it falls all the way up to the `Page` `author`; "Alice".
+`{{title}}` in `card` resolves to the card's own `title`, `Fast`. It never reads the `section` or page `title`. `card` has no `author`, which makes `{{author}}` resolve to `Alice` on the page frame.
 
-If a page key collides with a name the generator fills itself, the generated name is the one kept. `siteName` always wins, and `jsonLd` / `openGraph` win whenever their features are enabled. The `summary` and `author` fallbacks are exceptions: an explicit standalone-page value wins over the description or site-author fallback.
+If a page key collides with a generator name, the generated name wins. `siteName` always wins. `jsonLd` and `openGraph` win while their features are enabled. The `summary` and `author` fallbacks are exceptions: an explicit standalone page value wins over the description or site author fallback.
 
-You can override any parent value by defining it on a child element. The child's value has priority because it's checked first. This could be useful when using `{{#each}}` loops.
+Define a value on a child element to override its parent. The child's value wins because lookup checks it first. This helps inside `{{#each}}` loops.
 
 ## Escaping
 
-Values from YAML and values injected by the generator are HTML-escaped before insertion. `{{prose}}`, `{{jsonLd}}`, and `{{openGraph}}` contain generated HTML and are inserted as-is. A value that itself contains `{{` is inserted literally and not parsed as a placeholder.
+Values from YAML and values injected by the generator are escaped for HTML before insertion. `{{prose}}`, `{{jsonLd}}`, and `{{openGraph}}` contain generated HTML and are inserted as-is. A value that itself contains `{{` is inserted literally and not parsed as a placeholder.

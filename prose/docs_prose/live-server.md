@@ -46,6 +46,6 @@ soundness findings, orphan prose, and feed/sitemap problems.
 
 ## When to use an external server
 
-The built-in server is intended for local development. For production, build
+The server is intended for local development. For production, build
 the site and serve the output with the same static hosting you use for any
 other HTML site.

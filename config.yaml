@@ -21,7 +21,7 @@ pages:
   - path: index.html
     title: Welcome
     date: 2026-08-19
-    description: S3G - a config based SSG
+    description: S3G, a static site generator driven by config.
     elements:
       - snippet: hero
         title: S3G
@@ -95,7 +95,7 @@ pages:
   - path: live-server.html
     title: Live Server
     date: 2026-08-19
-    description: Build, serve and reload the site while editing
+    description: Build, serve, and reload the site while editing
     elements:
       - snippet: heading
         text: Live Server
