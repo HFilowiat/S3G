@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (C) 2026 Fifrok
 
-#include "prose.hpp"
+#include "prose/prose.hpp"
 
 #include <expected>
 #include <filesystem>
@@ -24,12 +24,35 @@ std::expected<Node, BuildError> parseFile(const std::filesystem::path &path) {
   switch (fmt) {
   case Format::Markdown:
     return parseMarkdown(contents);
-  case Format::PlainText:
-    return parsePlainText(contents);
   default:
     return std::unexpected(
         BuildError{std::string{"unknown format for "} + path.string()});
   }
+}
+
+const std::expected<Node, BuildError> &
+Cache::load(const std::filesystem::path &path) {
+  const std::string key = path.lexically_normal().generic_string();
+  const auto found = parses_.find(key);
+  if (found != parses_.end()) {
+    return found->second;
+  }
+  return parses_.emplace(key, parseFile(path)).first->second;
+}
+
+const std::expected<std::string, BuildError> &
+Cache::render(const std::filesystem::path &path) {
+  const std::string key = path.lexically_normal().generic_string();
+  const auto found = renditions_.find(key);
+  if (found != renditions_.end()) {
+    return found->second;
+  }
+  const std::expected<Node, BuildError> &parsed = load(path);
+  if (!parsed) {
+    return renditions_.emplace(key, std::unexpected(parsed.error()))
+        .first->second;
+  }
+  return renditions_.emplace(key, renderHtml(*parsed)).first->second;
 }
 
 } // namespace prose

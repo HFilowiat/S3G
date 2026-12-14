@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (C) 2026 Fifrok
 
-#include "escape.hpp"
+#include "core/escape.hpp"
 #include <doctest/doctest.h>
 #include <string>
 

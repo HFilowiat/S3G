@@ -1,0 +1,79 @@
+title: Field Notes Catalog
+url: https://example.com/catalog
+author: Catalog Team
+description: A structured catalog built with S3G.
+language: en
+
+sitemap:
+  path: sitemap.xml
+
+feed:
+  limit: 10
+  collections: [notes]
+
+nav:
+  - text: Catalog
+    href: index.html
+  - text: About
+    href: about.html
+
+taxonomies:
+  tags:
+    collections: [notes]
+    permalink: tags/{term}.html
+    layout: tag
+    title: "Tagged {term}"
+    description: "Notes tagged {term}."
+
+collections:
+  notes:
+    bodySnippet: proseContent
+    layout: entry
+    permalink: notes/{slug}.html
+    sort: date-desc
+    related: 2
+    entries:
+      - slug: structured-content
+        title: Structured content as a build input
+        date: 2026-02-04
+        description: Declaring content in config makes the site graph explicit.
+        tags: [design, workflow]
+        from: structured-content.md
+      - slug: deterministic-output
+        title: Deterministic output
+        date: 2026-01-28
+        description: Stable ordering and content hashes make builds reproducible.
+        tags: [workflow]
+        from: deterministic-output.md
+      - slug: catalog-pages
+        title: Catalog pages from data
+        date: 2026-01-20
+        description: Collections turn structured records into pages and feeds.
+        tags: [design, static]
+        from: catalog-pages.md
+      - slug: template-contracts
+        title: Template contracts
+        date: 2026-01-12
+        description: Explicit snippets make required values and slots visible.
+        tags: [api, design]
+        from: template-contracts.md
+
+pages:
+  - path: index.html
+    title: Catalog
+    date: 2026-01-01
+    description: A generated catalog of field notes.
+    elements:
+      - snippet: heading
+        text: Field Notes
+      - snippet: catalogList
+
+  - path: about.html
+    title: About
+    date: 2026-01-01
+    description: About this catalog example.
+    elements:
+      - snippet: heading
+        text: About
+      - snippet: proseContent
+        from: about.md

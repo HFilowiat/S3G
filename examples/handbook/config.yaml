@@ -1,0 +1,55 @@
+title: Project Handbook
+url: https://example.com/handbook
+author: Handbook Team
+description: A small project handbook built with S3G.
+language: en
+
+sitemap:
+  path: sitemap.xml
+
+nav:
+  - text: Overview
+    href: index.html
+  - text: Getting Started
+    href: getting-started.html
+  - text: Reference
+    href: reference.html
+
+pages:
+  - path: index.html
+    title: Overview
+    date: 2026-01-01
+    description: What this handbook covers and where to start.
+    elements:
+      - snippet: heading
+        text: Project Handbook
+      - snippet: proseContent
+        from: index.md
+      - snippet: card
+        title: Getting Started
+        description: Install the toolchain and run the project locally.
+        link: getting-started.html
+      - snippet: card
+        title: Reference
+        description: Configuration and template reference.
+        link: reference.html
+
+  - path: getting-started.html
+    title: Getting Started
+    date: 2026-01-01
+    description: Set up the project and make your first change.
+    elements:
+      - snippet: heading
+        text: Getting Started
+      - snippet: proseContent
+        from: getting-started.md
+
+  - path: reference.html
+    title: Reference
+    date: 2026-01-01
+    description: A compact reference for the project.
+    elements:
+      - snippet: heading
+        text: Reference
+      - snippet: proseContent
+        from: reference.md

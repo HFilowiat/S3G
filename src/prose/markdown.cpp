@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (C) 2026 Fifrok
 
-#include "prose.hpp"
+#include "prose/prose.hpp"
 
 #include <cstddef>
 #include <expected>
@@ -14,10 +14,9 @@ namespace s3g {
 namespace prose {
 namespace {
 
-/// @brief Accumulator state for building the AST from md4c callbacks.
-/// Open nodes are owned by the stack and attached to their parent only when
-/// closed, so no node address outlives a container. This keeps std::vector
-/// children safe under reallocation.
+// Open nodes are owned by the stack and attached to their parent only when
+// closed, so no node address outlives a container. This keeps std::vector
+// children safe under reallocation.
 struct ParseState {
   std::vector<Node> stack;
 
@@ -27,17 +26,14 @@ struct ParseState {
     stack.push_back(std::move(doc));
   }
 
-  /// @brief Opens a new node that owns its subtree until closed.
   void push(Node node) { stack.push_back(std::move(node)); }
 
-  /// @brief Closes the current node and attaches it to its parent.
   void pop() {
     Node finished = std::move(stack.back());
     stack.pop_back();
     stack.back().children.push_back(std::move(finished));
   }
 
-  /// @brief Appends raw text to the current node as a Text child.
   void appendText(const char *text, MD_SIZE size) {
     Node textNode;
     textNode.kind = NodeKind::Text;
@@ -46,7 +42,6 @@ struct ParseState {
   }
 };
 
-/// @brief Pushes a new child node onto the currently open node.
 void pushNode(ParseState &state, NodeKind kind, std::string data = {}) {
   Node node;
   node.kind = kind;
@@ -54,7 +49,7 @@ void pushNode(ParseState &state, NodeKind kind, std::string data = {}) {
   state.push(std::move(node));
 }
 
-/// @brief md4c block types that carry no payload beyond their node kind.
+// md4c block types that carry no payload beyond their node kind.
 constexpr std::pair<MD_BLOCKTYPE, NodeKind> kSimpleBlocks[] = {
     {MD_BLOCK_P, NodeKind::Paragraph},
     {MD_BLOCK_LI, NodeKind::ListItem},
@@ -68,7 +63,7 @@ constexpr std::pair<MD_BLOCKTYPE, NodeKind> kSimpleBlocks[] = {
     {MD_BLOCK_TD, NodeKind::TableCell},
 };
 
-/// @brief md4c span types that carry no payload beyond their node kind.
+// md4c span types that carry no payload beyond their node kind.
 constexpr std::pair<MD_SPANTYPE, NodeKind> kSimpleSpans[] = {
     {MD_SPAN_EM, NodeKind::Italic},
     {MD_SPAN_STRONG, NodeKind::Bold},
@@ -76,7 +71,6 @@ constexpr std::pair<MD_SPANTYPE, NodeKind> kSimpleSpans[] = {
     {MD_SPAN_CODE, NodeKind::InlineCode},
 };
 
-/// @brief Finds the node kind for a table-backed enum value.
 template <typename EnumT, size_t N>
 const NodeKind *findKind(EnumT value,
                          const std::pair<EnumT, NodeKind> (&table)[N]) {
@@ -209,7 +203,8 @@ std::expected<Node, BuildError> parseMarkdown(std::string_view text) {
   ParseState state;
 
   MD_PARSER parser{};
-  parser.flags = MD_FLAG_STRIKETHROUGH | MD_FLAG_TABLES;
+  parser.flags = static_cast<unsigned>(MD_FLAG_STRIKETHROUGH) |
+                 static_cast<unsigned>(MD_FLAG_TABLES);
 
   parser.enter_block = enterBlock;
   parser.leave_block = leaveBlock;

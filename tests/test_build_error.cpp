@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (C) 2026 Fifrok
 
-#include "build_error.hpp"
+#include "core/build_error.hpp"
 #include <doctest/doctest.h>
 #include <expected>
 #include <string>
@@ -38,6 +38,14 @@ TEST_CASE("setPosition attaches line and column") {
   CHECK(err.byteOffset == 5);
   CHECK(err.line == 4);
   CHECK(err.column == 9);
+}
+
+TEST_CASE("formattedWithLocation appends known line and column") {
+  auto err = setPosition(at("boom", 5), 4, 9);
+  CHECK(err.formattedWithLocation() == "boom (4:9)");
+
+  BuildError plain{"boom"};
+  CHECK(plain.formattedWithLocation() == "boom");
 }
 
 TEST_CASE("at sets an offset and no position") {

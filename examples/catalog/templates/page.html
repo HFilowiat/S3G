@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="{{language}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{title}} · {{siteName}}</title>
+  <meta name="description" content="{{description}}">
+  <link rel="canonical" href="{{canonicalUrl}}">
+  <link rel="stylesheet" href="{{rootPrefix}}style.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="{{rootPrefix}}index.html">{{siteName}}</a>
+    <nav>
+      {{#each nav}}<a href="{{url}}">{{text}}</a>{{/each}}
+    </nav>
+  </header>
+
+  <main>{{slot body}}</main>
+
+  <footer class="site-footer">
+    <p>{{siteName}} · {{author}}</p>
+  </footer>
+</body>
+</html>

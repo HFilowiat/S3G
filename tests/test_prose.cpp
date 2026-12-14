@@ -2,106 +2,30 @@
 // Copyright (C) 2026 Fifrok
 
 #include "TestDir.hpp"
-#include "prose.hpp"
+#include "prose/prose.hpp"
 #include <doctest/doctest.h>
 #include <string>
+#include <string_view>
 
 using namespace s3g;
 
-// Plain text parser
+TEST_CASE("parseMarkdown headings carry level and text") {
+  struct Case {
+    std::string_view source;
+    std::string_view level;
+  };
+  const Case cases[] = {{"# Hello", "1"}, {"### Hello", "3"}};
+  for (const Case &entry : cases) {
+    const auto result = s3g::prose::parseMarkdown(entry.source);
+    REQUIRE(result.has_value());
+    REQUIRE(result->children.size() == 1);
 
-TEST_CASE("parsePlainText single line") {
-  const auto result = s3g::prose::parsePlainText("Hello");
-
-  REQUIRE(result.has_value());
-
-  const s3g::prose::Node &doc = *result;
-
-  CHECK(doc.kind == s3g::prose::NodeKind::Document);
-  REQUIRE(doc.children.size() == 1);
-
-  CHECK(doc.children[0].kind == s3g::prose::NodeKind::Paragraph);
-  REQUIRE(doc.children[0].children.size() == 1);
-
-  CHECK(doc.children[0].children[0].kind == s3g::prose::NodeKind::Text);
-  CHECK(doc.children[0].children[0].text == "Hello");
-}
-
-TEST_CASE("parsePlainText multiple lines without blank") {
-  const auto result = s3g::prose::parsePlainText("a\nb");
-  REQUIRE(result.has_value());
-
-  const s3g::prose::Node &doc = *result;
-  REQUIRE(doc.children.size() == 1);
-
-  const s3g::prose::Node &para = doc.children[0];
-  CHECK(para.kind == s3g::prose::NodeKind::Paragraph);
-
-  REQUIRE(para.children.size() == 3);
-
-  CHECK(para.children[0].kind == s3g::prose::NodeKind::Text);
-  CHECK(para.children[0].text == "a");
-  CHECK(para.children[1].kind == s3g::prose::NodeKind::LineBreak);
-  CHECK(para.children[2].kind == s3g::prose::NodeKind::Text);
-  CHECK(para.children[2].text == "b");
-}
-
-TEST_CASE("parsePlainText blank line separates paragraphs") {
-  const auto result = s3g::prose::parsePlainText("a\n\nb");
-  REQUIRE(result.has_value());
-
-  const s3g::prose::Node &doc = *result;
-  REQUIRE(doc.children.size() == 2);
-
-  CHECK(doc.children[0].kind == s3g::prose::NodeKind::Paragraph);
-  CHECK(doc.children[1].kind == s3g::prose::NodeKind::Paragraph);
-}
-
-TEST_CASE("parsePlainText empty input") {
-  const auto result = s3g::prose::parsePlainText("");
-  REQUIRE(result.has_value());
-
-  CHECK(result->kind == s3g::prose::NodeKind::Document);
-  CHECK(result->children.empty());
-}
-
-TEST_CASE("parsePlainText two-space hard break") {
-  const auto result = s3g::prose::parsePlainText("a  \nb");
-  REQUIRE(result.has_value());
-
-  const s3g::prose::Node &para = result->children[0];
-  REQUIRE(para.children.size() == 4);
-
-  CHECK(para.children[0].kind == s3g::prose::NodeKind::Text);
-  CHECK(para.children[0].text == "a");
-  CHECK(para.children[1].kind == s3g::prose::NodeKind::LineBreak);
-  CHECK(para.children[2].kind == s3g::prose::NodeKind::LineBreak);
-  CHECK(para.children[3].kind == s3g::prose::NodeKind::Text);
-  CHECK(para.children[3].text == "b");
-}
-
-// Markdown parser
-
-TEST_CASE("parseMarkdown heading level 1") {
-  const auto result = s3g::prose::parseMarkdown("# Hello");
-  REQUIRE(result.has_value());
-  REQUIRE(result->children.size() == 1);
-
-  const s3g::prose::Node &h = result->children[0];
-
-  CHECK(h.kind == s3g::prose::NodeKind::Heading);
-  CHECK(h.data == "1");
-
-  REQUIRE(h.children.size() == 1);
-  CHECK(h.children[0].text == "Hello");
-}
-
-TEST_CASE("parseMarkdown heading level 3") {
-  const auto result = s3g::prose::parseMarkdown("### Hello");
-  REQUIRE(result.has_value());
-
-  CHECK(result->children[0].kind == s3g::prose::NodeKind::Heading);
-  CHECK(result->children[0].data == "3");
+    const s3g::prose::Node &heading = result->children[0];
+    CHECK(heading.kind == s3g::prose::NodeKind::Heading);
+    CHECK(heading.data == entry.level);
+    REQUIRE(heading.children.size() == 1);
+    CHECK(heading.children[0].text == "Hello");
+  }
 }
 
 TEST_CASE("parseMarkdown paragraph") {
@@ -112,38 +36,26 @@ TEST_CASE("parseMarkdown paragraph") {
   CHECK(result->children[0].kind == s3g::prose::NodeKind::Paragraph);
 }
 
-TEST_CASE("parseMarkdown bold") {
-  const auto result = s3g::prose::parseMarkdown("**bold**");
-  REQUIRE(result.has_value());
-
-  const s3g::prose::Node &para = result->children[0];
-  REQUIRE(para.children.size() == 1);
-
-  CHECK(para.children[0].kind == s3g::prose::NodeKind::Bold);
-  REQUIRE(para.children[0].children.size() == 1);
-  CHECK(para.children[0].children[0].text == "bold");
-}
-
-TEST_CASE("parseMarkdown italic") {
-  const auto result = s3g::prose::parseMarkdown("*italic*");
-  REQUIRE(result.has_value());
-
-  const s3g::prose::Node &para = result->children[0];
-  REQUIRE(para.children.size() == 1);
-
-  CHECK(para.children[0].kind == s3g::prose::NodeKind::Italic);
-  REQUIRE(para.children[0].children.size() == 1);
-  CHECK(para.children[0].children[0].text == "italic");
-}
-
-TEST_CASE("parseMarkdown strikethrough") {
-  const auto result = s3g::prose::parseMarkdown("~~del~~");
-  REQUIRE(result.has_value());
-
-  const s3g::prose::Node &para = result->children[0];
-  REQUIRE(para.children.size() == 1);
-
-  CHECK(para.children[0].kind == s3g::prose::NodeKind::Strikethrough);
+TEST_CASE("parseMarkdown inline spans carry their text") {
+  struct Case {
+    std::string_view source;
+    s3g::prose::NodeKind kind;
+    std::string_view text;
+  };
+  const Case cases[] = {
+      {"**bold**", s3g::prose::NodeKind::Bold, "bold"},
+      {"*italic*", s3g::prose::NodeKind::Italic, "italic"},
+      {"~~del~~", s3g::prose::NodeKind::Strikethrough, "del"},
+  };
+  for (const Case &entry : cases) {
+    const auto result = s3g::prose::parseMarkdown(entry.source);
+    REQUIRE(result.has_value());
+    const s3g::prose::Node &para = result->children[0];
+    REQUIRE(para.children.size() == 1);
+    CHECK(para.children[0].kind == entry.kind);
+    REQUIRE(para.children[0].children.size() == 1);
+    CHECK(para.children[0].children[0].text == entry.text);
+  }
 }
 
 TEST_CASE("parseMarkdown inline code") {
@@ -229,24 +141,22 @@ TEST_CASE("parseMarkdown nested list") {
   CHECK(sub.children[0].children[0].text == "b");
 }
 
-TEST_CASE("parseMarkdown code block with language") {
-  const auto result = s3g::prose::parseMarkdown("```cpp\ncode\n```");
-  REQUIRE(result.has_value());
-  REQUIRE(result->children.size() == 1);
-  const s3g::prose::Node &cb = result->children[0];
-  CHECK(cb.kind == s3g::prose::NodeKind::CodeBlock);
-  CHECK(cb.data == "cpp");
-  CHECK(cb.text == "code\n");
-}
-
-TEST_CASE("parseMarkdown code block without language") {
-  const auto result = s3g::prose::parseMarkdown("```\ncode\n```");
-  REQUIRE(result.has_value());
-
-  const s3g::prose::Node &cb = result->children[0];
-  CHECK(cb.kind == s3g::prose::NodeKind::CodeBlock);
-  CHECK(cb.data.empty());
-  CHECK(cb.text == "code\n");
+TEST_CASE("parseMarkdown code blocks carry language and code") {
+  struct Case {
+    std::string_view source;
+    std::string_view language;
+  };
+  const Case cases[] = {{"```cpp\ncode\n```", "cpp"},
+                        {"```\ncode\n```", ""}};
+  for (const Case &entry : cases) {
+    const auto result = s3g::prose::parseMarkdown(entry.source);
+    REQUIRE(result.has_value());
+    REQUIRE(result->children.size() == 1);
+    const s3g::prose::Node &block = result->children[0];
+    CHECK(block.kind == s3g::prose::NodeKind::CodeBlock);
+    CHECK(block.data == entry.language);
+    CHECK(block.text == "code\n");
+  }
 }
 
 TEST_CASE("parseMarkdown blockquote") {
@@ -292,8 +202,6 @@ TEST_CASE("parseMarkdown empty input") {
   CHECK(result->children.empty());
 }
 
-// HTML renderer
-
 TEST_CASE("renderHtml heading 1") {
   s3g::prose::Node node;
   node.kind = s3g::prose::NodeKind::Heading;
@@ -319,40 +227,27 @@ TEST_CASE("renderHtml paragraph") {
   CHECK(s3g::prose::renderHtml(node) == "<p>Hi</p>\n");
 }
 
-TEST_CASE("renderHtml bold") {
-  s3g::prose::Node node;
-  node.kind = s3g::prose::NodeKind::Bold;
+TEST_CASE("renderHtml wraps inline text nodes") {
+  struct Case {
+    s3g::prose::NodeKind kind;
+    std::string_view expected;
+  };
+  const Case cases[] = {
+      {s3g::prose::NodeKind::Bold, "<strong>x</strong>"},
+      {s3g::prose::NodeKind::Italic, "<em>x</em>"},
+      {s3g::prose::NodeKind::Strikethrough, "<del>x</del>"},
+  };
+  for (const Case &entry : cases) {
+    s3g::prose::Node node;
+    node.kind = entry.kind;
 
-  s3g::prose::Node child;
-  child.kind = s3g::prose::NodeKind::Text;
-  child.text = "x";
+    s3g::prose::Node child;
+    child.kind = s3g::prose::NodeKind::Text;
+    child.text = "x";
 
-  node.children.push_back(std::move(child));
-  CHECK(s3g::prose::renderHtml(node) == "<strong>x</strong>");
-}
-
-TEST_CASE("renderHtml italic") {
-  s3g::prose::Node node;
-  node.kind = s3g::prose::NodeKind::Italic;
-
-  s3g::prose::Node child;
-  child.kind = s3g::prose::NodeKind::Text;
-  child.text = "x";
-
-  node.children.push_back(std::move(child));
-  CHECK(s3g::prose::renderHtml(node) == "<em>x</em>");
-}
-
-TEST_CASE("renderHtml strikethrough") {
-  s3g::prose::Node node;
-  node.kind = s3g::prose::NodeKind::Strikethrough;
-
-  s3g::prose::Node child;
-  child.kind = s3g::prose::NodeKind::Text;
-  child.text = "x";
-
-  node.children.push_back(std::move(child));
-  CHECK(s3g::prose::renderHtml(node) == "<del>x</del>");
+    node.children.push_back(std::move(child));
+    CHECK(s3g::prose::renderHtml(node) == entry.expected);
+  }
 }
 
 TEST_CASE("renderHtml inline code") {
@@ -383,33 +278,40 @@ TEST_CASE("renderHtml image") {
   CHECK(s3g::prose::renderHtml(node) == R"(<img src="src.png" alt="alt" />)");
 }
 
-TEST_CASE("renderHtml code block with language") {
-  s3g::prose::Node node;
-  node.kind = s3g::prose::NodeKind::CodeBlock;
-  node.data = "c";
-  node.text = "x";
-  CHECK(s3g::prose::renderHtml(node) ==
-        "<pre><code class=\"language-c\">x</code></pre>\n");
+TEST_CASE("renderHtml code blocks carry language and escape it") {
+  struct Case {
+    std::string data;
+    std::string_view expected;
+  };
+  const Case cases[] = {
+      {"c", "<pre><code class=\"language-c\">x</code></pre>\n"},
+      {"", "<pre><code>x</code></pre>\n"},
+      {"\"><script>",
+       "<pre><code class=\"language-&quot;&gt;&lt;script&gt;\">x</code></pre>\n"},
+  };
+  for (const Case &entry : cases) {
+    s3g::prose::Node node;
+    node.kind = s3g::prose::NodeKind::CodeBlock;
+    node.data = entry.data;
+    node.text = "x";
+    CHECK(s3g::prose::renderHtml(node) == entry.expected);
+  }
 }
 
-TEST_CASE("renderHtml code block without language") {
-  s3g::prose::Node node;
-  node.kind = s3g::prose::NodeKind::CodeBlock;
-  node.text = "x";
-
-  CHECK(s3g::prose::renderHtml(node) == "<pre><code>x</code></pre>\n");
-}
-
-TEST_CASE("renderHtml thematic break") {
-  s3g::prose::Node node;
-  node.kind = s3g::prose::NodeKind::ThematicBreak;
-  CHECK(s3g::prose::renderHtml(node) == "<hr />\n");
-}
-
-TEST_CASE("renderHtml line break") {
-  s3g::prose::Node node;
-  node.kind = s3g::prose::NodeKind::LineBreak;
-  CHECK(s3g::prose::renderHtml(node) == "<br />\n");
+TEST_CASE("renderHtml renders void elements") {
+  struct Case {
+    s3g::prose::NodeKind kind;
+    std::string_view expected;
+  };
+  const Case cases[] = {
+      {s3g::prose::NodeKind::ThematicBreak, "<hr />\n"},
+      {s3g::prose::NodeKind::LineBreak, "<br />\n"},
+  };
+  for (const Case &entry : cases) {
+    s3g::prose::Node node;
+    node.kind = entry.kind;
+    CHECK(s3g::prose::renderHtml(node) == entry.expected);
+  }
 }
 
 TEST_CASE("renderHtml escapes HTML in text") {
@@ -480,30 +382,21 @@ TEST_CASE("renderHtml table") {
         "<table>\n<tr>\n<td>x</td>\n</tr>\n</table>\n");
 }
 
-// Format detection
-
-TEST_CASE("detectFormat .md") {
-  CHECK(s3g::prose::detectFormat("file.md") == s3g::prose::Format::Markdown);
+TEST_CASE("detectFormat maps known and unknown extensions") {
+  struct Case {
+    std::string_view path;
+    s3g::prose::Format expected;
+  };
+  const Case cases[] = {
+      {"file.md", s3g::prose::Format::Markdown},
+      {"file.markdown", s3g::prose::Format::Markdown},
+      {"file.html", s3g::prose::Format::Unknown},
+      {"file.rst", s3g::prose::Format::Unknown},
+  };
+  for (const Case &entry : cases) {
+    CHECK(s3g::prose::detectFormat(entry.path) == entry.expected);
+  }
 }
-
-TEST_CASE("detectFormat .markdown") {
-  CHECK(s3g::prose::detectFormat("file.markdown") ==
-        s3g::prose::Format::Markdown);
-}
-
-TEST_CASE("detectFormat .txt") {
-  CHECK(s3g::prose::detectFormat("file.txt") == s3g::prose::Format::PlainText);
-}
-
-TEST_CASE("detectFormat .html is unknown") {
-  CHECK(s3g::prose::detectFormat("file.html") == s3g::prose::Format::Unknown);
-}
-
-TEST_CASE("detectFormat .rst is unknown") {
-  CHECK(s3g::prose::detectFormat("file.rst") == s3g::prose::Format::Unknown);
-}
-
-// File handling
 
 TEST_CASE("parseFile reads markdown file") {
   TestDir directory;
@@ -512,15 +405,6 @@ TEST_CASE("parseFile reads markdown file") {
 
   REQUIRE(result.has_value());
   CHECK(result->children[0].kind == s3g::prose::NodeKind::Heading);
-}
-
-TEST_CASE("parseFile reads plain text file") {
-  TestDir directory;
-  writeTextFile(directory.file("content.txt"), "Hello world");
-  const auto result = s3g::prose::parseFile(directory.file("content.txt"));
-
-  REQUIRE(result.has_value());
-  CHECK(result->children[0].kind == s3g::prose::NodeKind::Paragraph);
 }
 
 TEST_CASE("parseFile fails on missing file") {
@@ -538,9 +422,6 @@ TEST_CASE("parseFile fails on unknown extension") {
   CHECK_FALSE(result.has_value());
 }
 
-// AST queries
-
-/// @brief Concatenates all descendant text of a subtree.
 std::string flatText(const s3g::prose::Node &node) {
   if (node.kind == s3g::prose::NodeKind::Text) {
     return node.text;

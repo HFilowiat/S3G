@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="{{language}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{title}} · {{siteName}}</title>
+  <meta name="description" content="{{description}}">
+  <link rel="canonical" href="{{canonicalUrl}}">
+  <link rel="stylesheet" href="{{rootPrefix}}style.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="{{rootPrefix}}index.html">{{siteName}}</a>
+    <nav>
+      {{#each nav}}<a href="{{url}}">{{text}}</a>{{/each}}
+    </nav>
+  </header>
+
+  <main>
+    <article class="entry">
+      <p class="meta">{{dateDisplay}}</p>
+      <h1>{{title}}</h1>
+      <p class="lead">{{description}}</p>
+      {{#each tags}}<a class="tag" href="{{url}}">{{name}}</a>{{/each}}
+      {{slot body}}
+      <nav class="post-nav">
+        {{#when prevPostUrl}}<a href="{{prevPostUrl}}">← {{prevPostTitle}}</a>{{/when}}
+        {{#when nextPostUrl}}<a href="{{nextPostUrl}}">{{nextPostTitle}} →</a>{{/when}}
+      </nav>
+      {{#each related}}<a class="related" href="{{url}}">{{title}}</a>{{/each}}
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <p>{{siteName}} · {{author}}</p>
+  </footer>
+</body>
+</html>

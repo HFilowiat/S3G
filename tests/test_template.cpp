@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (C) 2026 Fifrok
 
-#include "build_error.hpp"
-#include "template.hpp"
+#include "core/build_error.hpp"
+#include "render/template.hpp"
 #include <doctest/doctest.h>
 #include <expected>
 #include <map>
@@ -14,9 +14,6 @@ using namespace s3g;
 
 namespace {
 
-///@brief Compiles a set of named templates into a snippet map
-///@param texts Snippet name to source text
-///@return The compiled snippets, or a description of the parse error
 std::expected<std::map<std::string, std::vector<s3g::tpl::Node>>, s3g::BuildError>
 compile(std::map<std::string, std::string> texts) {
   std::map<std::string, std::vector<s3g::tpl::Node>> snippets;
@@ -35,11 +32,6 @@ compile(std::map<std::string, std::string> texts) {
   return snippets;
 }
 
-/// @brief Parses and renders template text against a frame.
-/// @param text Template source.
-/// @param frame Context frame.
-/// @param snippets Compiled snippets for child frames.
-/// @return The rendered output, or a failure reason.
 std::expected<std::string, s3g::BuildError>
 renderText(const std::string &text, const s3g::tpl::Frame &frame,
            const std::map<std::string, std::vector<s3g::tpl::Node>> &snippets) {
@@ -57,9 +49,6 @@ renderText(const std::string &text, const s3g::tpl::Frame &frame,
   return out;
 }
 
-/// @brief A frame with a snippet name and nothing else.
-/// @param name Snippet name.
-/// @return The frame.
 s3g::tpl::Frame frameWith(std::string name) {
   s3g::tpl::Frame frame;
   frame.snippet = std::move(name);
@@ -129,7 +118,7 @@ TEST_CASE("renderTemplate records resolution events") {
   CHECK(events[6].resolved);
   CHECK(events[6].snippet == "page"); // loop body is page.html's own nodes
 
-  // Falsy when produced no body events or output.
+  // Falsy {{#when}} renders only the else branch.
   CHECK(out.find("x") == std::string::npos);
   CHECK(out.find("R") != std::string::npos);
 }
@@ -520,4 +509,186 @@ TEST_CASE("parseTemplate error offset converts to line/col at the boundary") {
       s3g::tpl::offsetToLineCol(source, parsed.error().byteOffset);
   CHECK(line == 2);
   CHECK(col == 1);
+}
+
+TEST_CASE("parseTemplate rejects mismatched and unknown block tags") {
+  const auto error = [](std::string_view source) {
+    const std::expected<std::vector<s3g::tpl::Node>, s3g::BuildError> parsed =
+        s3g::tpl::parseTemplate(source);
+    return parsed ? std::string{} : parsed.error().message;
+  };
+
+  CHECK(error("{{#when flag}}{{/each}}") ==
+        "mismatched closing tag '{{/each}}'");
+  CHECK(error("{{/foo}}") == "unknown closing tag '{{/foo}}'");
+  CHECK(error("{{#foo}}") == "unknown block tag '{{#foo}}'");
+  CHECK(error("{{#when}}") == "{{#when}} requires a key");
+  CHECK(error("{{#each}}") == "{{#each}} requires a key");
+}
+
+TEST_CASE("when renders its else branch when the value is missing or empty") {
+  const std::expected<std::map<std::string, std::vector<s3g::tpl::Node>>,
+                      s3g::BuildError>
+      snippets = compile({{"page", "x"}});
+  REQUIRE(snippets.has_value());
+
+  s3g::tpl::Frame frame = frameWith("page");
+  const std::string source =
+      "{{#when summary}}<p>{{summary}}</p>{{else}}<p>No summary.</p>"
+      "{{/when}}";
+  const std::expected<std::string, s3g::BuildError> empty =
+      renderText(source, frame, *snippets);
+  REQUIRE(empty.has_value());
+  CHECK(*empty == "<p>No summary.</p>");
+
+  frame.values["summary"] = "A summary";
+  const std::expected<std::string, s3g::BuildError> filled =
+      renderText(source, frame, *snippets);
+  REQUIRE(filled.has_value());
+  CHECK(*filled == "<p>A summary</p>");
+}
+
+TEST_CASE("each renders its else branch when the list is missing or empty") {
+  const std::expected<std::map<std::string, std::vector<s3g::tpl::Node>>,
+                      s3g::BuildError>
+      snippets = compile({{"page", "x"}});
+  REQUIRE(snippets.has_value());
+
+  s3g::tpl::Frame frame = frameWith("page");
+  const std::string source =
+      "{{#each posts}}<p>{{title}}</p>{{else}}<p>No posts.</p>{{/each}}";
+  const std::expected<std::string, s3g::BuildError> empty =
+      renderText(source, frame, *snippets);
+  REQUIRE(empty.has_value());
+  CHECK(*empty == "<p>No posts.</p>");
+
+  s3g::tpl::Frame first;
+  first.values["title"] = "One";
+  frame.lists["posts"].push_back(first);
+  const std::expected<std::string, s3g::BuildError> filled =
+      renderText(source, frame, *snippets);
+  REQUIRE(filled.has_value());
+  CHECK(*filled == "<p>One</p>");
+}
+
+TEST_CASE("else branches are independent for nested blocks") {
+  const std::expected<std::map<std::string, std::vector<s3g::tpl::Node>>,
+                      s3g::BuildError>
+      snippets = compile({{"page", "x"}});
+  REQUIRE(snippets.has_value());
+
+  s3g::tpl::Frame frame = frameWith("page");
+  frame.values["outer"] = "yes";
+  frame.values["inner"] = "";
+
+  const std::expected<std::string, s3g::BuildError> result = renderText(
+      "{{#when outer}}A{{#when inner}}B{{else}}C{{/when}}{{else}}D"
+      "{{/when}}",
+      frame, *snippets);
+  REQUIRE(result.has_value());
+  CHECK(*result == "AC");
+}
+
+TEST_CASE("parser records both when and else branches") {
+  const std::expected<std::vector<s3g::tpl::Node>, s3g::BuildError> parsed =
+      s3g::tpl::parseTemplate(
+          "{{#when flag}}yes{{else}}no{{/when}}"
+          "{{#each rows}}row{{else}}empty{{/each}}");
+  REQUIRE(parsed.has_value());
+  REQUIRE(parsed->size() == 2);
+  CHECK(parsed->at(0).kind == s3g::tpl::Node::Kind::When);
+  REQUIRE(parsed->at(0).children.size() == 1);
+  REQUIRE(parsed->at(0).elseChildren.size() == 1);
+  CHECK(parsed->at(0).children[0].text == "yes");
+  CHECK(parsed->at(0).elseChildren[0].text == "no");
+  CHECK(parsed->at(1).kind == s3g::tpl::Node::Kind::Each);
+  REQUIRE(parsed->at(1).children.size() == 1);
+  REQUIRE(parsed->at(1).elseChildren.size() == 1);
+  CHECK(parsed->at(1).children[0].text == "row");
+  CHECK(parsed->at(1).elseChildren[0].text == "empty");
+}
+
+TEST_CASE("soundness events visit the unselected else branch") {
+  const std::expected<std::map<std::string, std::vector<s3g::tpl::Node>>,
+                      s3g::BuildError>
+      snippets = compile({{"page", "x"}});
+  REQUIRE(snippets.has_value());
+
+  const std::string source =
+      "{{#when flag}}shown{{else}}{{hidden}}{{/when}}";
+  const std::expected<std::vector<s3g::tpl::Node>, s3g::BuildError> parsed =
+      s3g::tpl::parseTemplate(source);
+  REQUIRE(parsed.has_value());
+
+  s3g::tpl::Frame frame = frameWith("page");
+  frame.values["flag"] = "yes";
+  std::vector<s3g::tpl::ResolutionEvent> events;
+  std::string out;
+  REQUIRE(s3g::tpl::renderTemplate(*parsed, frame, *snippets, out, &events));
+  CHECK(out == "shown");
+  bool hiddenLookup = false;
+  for (const s3g::tpl::ResolutionEvent &event : events) {
+    if (event.name == "hidden") {
+      hiddenLookup = true;
+      CHECK_FALSE(event.resolved);
+    }
+  }
+  CHECK(hiddenLookup);
+}
+
+TEST_CASE("parseTemplate rejects invalid else placement") {
+  const auto error = [](std::string_view source) {
+    const std::expected<std::vector<s3g::tpl::Node>, s3g::BuildError> parsed =
+        s3g::tpl::parseTemplate(source);
+    return parsed ? std::string{} : parsed.error().message;
+  };
+
+  CHECK(error("{{else}}") ==
+        "{{else}} is only valid inside a when or each block");
+  CHECK(error("{{#when flag}}a{{else}}b{{else}}c{{/when}}") ==
+        "a block may contain at most one {{else}}");
+  CHECK(error("{{#when flag}}a{{else if other}}b{{/when}}").find(
+            "{{else if}} is not supported") != std::string::npos);
+}
+
+TEST_CASE("soundness events visit both each branches") {
+  const std::expected<std::map<std::string, std::vector<s3g::tpl::Node>>,
+                      s3g::BuildError>
+      snippets = compile({{"page", "x"}});
+  REQUIRE(snippets.has_value());
+
+  const std::string source =
+      "{{#each rows}}{{hiddenBody}}{{else}}{{hiddenElse}}{{/each}}";
+  const std::expected<std::vector<s3g::tpl::Node>, s3g::BuildError> parsed =
+      s3g::tpl::parseTemplate(source);
+  REQUIRE(parsed.has_value());
+
+  const auto hiddenLookups = [&](const s3g::tpl::Frame &frame,
+                                 std::string &rendered) {
+    std::vector<s3g::tpl::ResolutionEvent> events;
+    std::string out;
+    REQUIRE(s3g::tpl::renderTemplate(*parsed, frame, *snippets, out, &events));
+    rendered = out;
+    std::vector<std::string> names;
+    for (const s3g::tpl::ResolutionEvent &event : events) {
+      if (event.name.starts_with("hidden") && !event.resolved) {
+        names.push_back(event.name);
+      }
+    }
+    return names;
+  };
+
+  s3g::tpl::Frame withItem = frameWith("page");
+  s3g::tpl::Frame item;
+  item.values["hiddenBody"] = "shown";
+  withItem.lists["rows"].push_back(item);
+  std::string rendered;
+  CHECK(hiddenLookups(withItem, rendered) ==
+        std::vector<std::string>{"hiddenElse"});
+  CHECK(rendered == "shown");
+
+  s3g::tpl::Frame empty = frameWith("page");
+  CHECK(hiddenLookups(empty, rendered) ==
+        std::vector<std::string>{"hiddenElse", "hiddenBody"});
+  CHECK(rendered.empty());
 }

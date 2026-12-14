@@ -33,21 +33,6 @@ fetchcontent_declare(
 )
 fetchcontent_makeavailable(md4c)
 
-# lexbor (HTML parser)
-set(LEXBOR_BUILD_SHARED OFF)
-set(LEXBOR_BUILD_STATIC ON)
-set(LEXBOR_BUILD_TESTS OFF)
-set(LEXBOR_BUILD_EXAMPLES OFF)
-
-fetchcontent_declare(
-  lexbor
-  GIT_REPOSITORY https://github.com/lexborisov/lexbor.git
-  GIT_TAG v3.0.0
-  GIT_SHALLOW TRUE
-)
-
-fetchcontent_makeavailable(lexbor)
-
 # CLI argument parsing
 set(CLI11_BUILD_TESTS OFF)
 set(CLI11_BUILD_EXAMPLES OFF)
@@ -72,8 +57,23 @@ fetchcontent_declare(
   GIT_SHALLOW TRUE
 )
 
-file(GLOB S3G_CORE_SOURCES CONFIGURE_DEPENDS src/*.cpp src/prose/*.cpp)
-list(FILTER S3G_CORE_SOURCES EXCLUDE REGEX ".*main\\.cpp$")
+# HTTP server for --serve
+set(HTTPLIB_COMPILE OFF)
+set(HTTPLIB_INSTALL OFF)
+set(HTTPLIB_USE_OPENSSL_IF_AVAILABLE OFF)
+set(HTTPLIB_USE_ZLIB_IF_AVAILABLE OFF)
+set(HTTPLIB_USE_BROTLI_IF_AVAILABLE OFF)
+set(HTTPLIB_USE_ZSTD_IF_AVAILABLE OFF)
+fetchcontent_declare(
+  httplib
+  GIT_REPOSITORY https://github.com/yhirose/cpp-httplib.git
+  GIT_TAG v0.70.0
+  GIT_SHALLOW TRUE
+)
+fetchcontent_makeavailable(httplib)
+
+file(GLOB_RECURSE S3G_CORE_SOURCES CONFIGURE_DEPENDS src/*.cpp)
+list(FILTER S3G_CORE_SOURCES EXCLUDE REGEX ".*/main\\.cpp$")
 list(SORT S3G_CORE_SOURCES)
 
 add_library(s3g_core STATIC ${S3G_CORE_SOURCES})
@@ -81,11 +81,10 @@ add_library(s3g_core STATIC ${S3G_CORE_SOURCES})
 target_include_directories(
   s3g_core PUBLIC
   ${CMAKE_CURRENT_SOURCE_DIR}/src
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/prose
 )
 target_compile_options(s3g_core PUBLIC -Wall -Wextra -Wpedantic -Wconversion)
 target_compile_definitions(s3g_core PRIVATE S3G_VERSION="${PROJECT_VERSION}")
-target_link_libraries(s3g_core PRIVATE glaze::glaze CLI11::CLI11 md4c lexbor_static)
+target_link_libraries(s3g_core PRIVATE glaze::glaze CLI11::CLI11 md4c httplib::httplib)
 
 add_executable(s3g src/main.cpp)
 
@@ -101,4 +100,5 @@ list(SORT S3G_TEST_SOURCES)
 add_executable(s3g_tests ${S3G_TEST_SOURCES})
 
 target_link_libraries(s3g_tests PRIVATE s3g_core doctest::doctest)
+target_compile_definitions(s3g_tests PRIVATE S3G_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_test(NAME s3g_tests COMMAND s3g_tests)

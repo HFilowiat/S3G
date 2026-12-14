@@ -1,0 +1,12 @@
+<div class="catalog">
+  {{#each notes}}
+  <article class="catalog-item">
+    <h2><a href="{{url}}">{{title}}</a></h2>
+    <p class="meta">{{dateDisplay}} · {{collection}}</p>
+    <p>{{description}}</p>
+    {{#each tags}}<span class="tag">{{name}}</span>{{/each}}
+  </article>
+  {{else}}
+  <p>No notes yet.</p>
+  {{/each}}
+</div>

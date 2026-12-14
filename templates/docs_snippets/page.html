@@ -1,18 +1,18 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{language}}">
 <head>
   <!-- SPDX-License-Identifier: MIT -->
   <!-- Copyright (C) 2026 Fifrok -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{{siteTitle}} - {{title}}</title>
+  <title>{{siteName}} - {{title}}</title>
   {{jsonLd}}
   {{openGraph}}
-  <link rel="stylesheet" href="simple.css">
+  <link rel="stylesheet" href="{{rootPrefix}}docs_static/simple.css">
 </head>
 <body>
   <header>
-    {{slot navbar}}
+    <nav>{{#each nav}}<a href="{{url}}">{{text}}</a>{{/each}}</nav>
   </header>
   <main>
     {{slot body}}

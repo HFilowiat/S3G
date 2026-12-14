@@ -3,6 +3,9 @@ url: https://example.com
 jsonLd: true
 openGraph: true
 
+sitemap:
+  path: sitemap.xml
+
 nav:
   - text: Home
     href: index.html
@@ -18,7 +21,7 @@ pages:
   - path: index.html
     title: Welcome
     date: 2026-08-19
-    description: S3G - a small static site generator written in C++23.
+    description: S3G - a config based SSG
     elements:
       - snippet: hero
         title: S3G
@@ -26,11 +29,11 @@ pages:
         linkHref: getting-started.html
         linkText: Get started
       - snippet: section
-        title: What S3G is
+        title: What is S3G
         slots:
           items:
             - snippet: paragraph
-              text: S3G is a small static site generator. You write HTML snippets, CSS, and a YAML config, and it renders plain HTML pages.
+              text: S3G is a small static site generator. You write HTML snippets, CSS, and a YAML config, and it renders plain HTML pages, Atom feeds, sitemaps, and social metadata.
       - snippet: section
         title: Next steps
         slots:
@@ -67,7 +70,7 @@ pages:
             - data:
                 text: Ninja
       - snippet: proseContent
-        from: getting-started.md
+        from: docs_prose/getting-started.md
 
   - path: templates.html
     title: Templates
@@ -77,7 +80,7 @@ pages:
       - snippet: heading
         text: Templates
       - snippet: proseContent
-        from: templates.md
+        from: docs_prose/templates.md
 
   - path: config-reference.html
     title: Config Reference
@@ -87,15 +90,15 @@ pages:
       - snippet: heading
         text: Config Reference
       - snippet: proseContent
-        from: config-reference.md
+        from: docs_prose/config-reference.md
 
   - path: live-server.html
     title: Live Server
     date: 2026-08-19
-    description: Setting up a local development server.
+    description: Build, serve and reload the site while editing
     elements:
       - snippet: heading
         text: Live Server
       - snippet: proseContent
-        from: live-server.md
+        from: docs_prose/live-server.md
 

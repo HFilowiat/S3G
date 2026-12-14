@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fifrok
 
 #include "TestDir.hpp"
-#include "scanner.hpp"
+#include "render/scanner.hpp"
 #include <doctest/doctest.h>
 #include <expected>
 #include <filesystem>
