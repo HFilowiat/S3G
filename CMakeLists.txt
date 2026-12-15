@@ -48,14 +48,20 @@ fetchcontent_declare(
 
 fetchcontent_makeavailable(cli11)
 
-# Test framework
-set(DOCTEST_BUILD_TESTS OFF)
-fetchcontent_declare(
-  doctest
-  GIT_REPOSITORY https://github.com/doctest/doctest.git
-  GIT_TAG v2.5.2
-  GIT_SHALLOW TRUE
-)
+include(CTest)
+
+if(BUILD_TESTING)
+  # Test framework
+  set(DOCTEST_WITH_TESTS OFF)
+  set(DOCTEST_WITH_MAIN_IN_STATIC_LIB OFF)
+  set(DOCTEST_NO_INSTALL ON)
+  fetchcontent_declare(
+    doctest
+    GIT_REPOSITORY https://github.com/doctest/doctest.git
+    GIT_TAG v2.5.2
+    GIT_SHALLOW TRUE
+  )
+endif()
 
 # HTTP server for --serve
 set(HTTPLIB_COMPILE OFF)
@@ -90,15 +96,15 @@ add_executable(s3g src/main.cpp)
 
 target_link_libraries(s3g PRIVATE s3g_core)
 
-enable_testing()
+if(BUILD_TESTING)
+  fetchcontent_makeavailable(doctest)
 
-fetchcontent_makeavailable(doctest)
+  file(GLOB S3G_TEST_SOURCES CONFIGURE_DEPENDS tests/*.cpp)
+  list(SORT S3G_TEST_SOURCES)
 
-file(GLOB S3G_TEST_SOURCES CONFIGURE_DEPENDS tests/*.cpp)
-list(SORT S3G_TEST_SOURCES)
+  add_executable(s3g_tests ${S3G_TEST_SOURCES})
 
-add_executable(s3g_tests ${S3G_TEST_SOURCES})
-
-target_link_libraries(s3g_tests PRIVATE s3g_core doctest::doctest)
-target_compile_definitions(s3g_tests PRIVATE S3G_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
-add_test(NAME s3g_tests COMMAND s3g_tests)
+  target_link_libraries(s3g_tests PRIVATE s3g_core doctest::doctest)
+  target_compile_definitions(s3g_tests PRIVATE S3G_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+  add_test(NAME s3g_tests COMMAND s3g_tests)
+endif()
